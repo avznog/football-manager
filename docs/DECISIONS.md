@@ -9655,3 +9655,14 @@ of a public repository.
 (decision 220). Until a release containing this decision is cut, the scripts it runs ignore
 `TEAM_SLUG` and read every team — which is the same thing only while production holds one team. Create
 a second team in production only after that release, or run the jobs at `main`.
+
+## 237 — Tenant isolation is tested end to end with two teams on one instance
+
+**2026-11-30.** The unit tests prove each rule (`can()`, `coachPasswordResetRefusalFr`,
+`memberIdsNamedBy`); nothing proved that the rules add up to « team B sees nothing of team A » through
+the real routes. `e2e/isolation.spec.ts` provisions **two** fixture teams — `provisionFixture({
+keepOthers: true })` passes `--keep` to the seed, which otherwise prunes every earlier `e2e-` team —
+and checks: B's coach gets the 404 page on all eight screens of A's match (`/`, composition, jeu,
+saisie, notation, recap, modifier, supprimer); B's coach posting an event for it gets 403; A's coach
+posting an event naming B's player for his own match gets 400 with the outsider message, while the
+same event naming his own player gets 200, so the refusal is about the team and not about the request.

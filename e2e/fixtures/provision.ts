@@ -15,13 +15,17 @@ import type { Fixture, FixturePlayer, FixturePlayerKey } from "./types";
 
 const SCRIPT = path.join("e2e", "fixtures", "seed.ts");
 
-export function provisionFixture(): Fixture {
+/**
+ * `keepOthers` provisions an additional team without pruning the ones before it — for a spec that
+ * needs two teams at once. Every other call starts by deleting previous runs' fixtures.
+ */
+export function provisionFixture(options: { keepOthers?: boolean } = {}): Fixture {
   const tsx = path.join(process.cwd(), "node_modules", ".bin", "tsx");
   if (!existsSync(tsx)) {
     throw new Error("tsx introuvable : lance `npm install` avant les tests end-to-end.");
   }
 
-  const stdout = execFileSync(tsx, ["--conditions=react-server", SCRIPT], {
+  const stdout = execFileSync(tsx, ["--conditions=react-server", SCRIPT, ...(options.keepOthers ? ["--keep"] : [])], {
     encoding: "utf8",
     // `.env.local` is read relative to the working directory, like every db script in the repo.
     cwd: process.cwd(),

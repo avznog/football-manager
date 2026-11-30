@@ -1,6 +1,8 @@
 # COST.md — what this project has cost, and what that number is not
 
-Measured on **2026-10-28**, with `main` at `509186a` (version `1.2.0`, 227 commits, 221 merged pull
+**`7054d16c` re-measured 2026-11-30** (`main` at `0396bb2`, version 1.6.0, 256 commits, 248 merged pull
+requests; the script now finds only that transcript on this machine, so the other rows keep their
+2026-10-28 values). Originally measured on **2026-10-28**, with `main` at `509186a` (version `1.2.0`, 227 commits, 221 merged pull
 requests, 108 230 lines across `.ts`/`.tsx`/`.sql`/`.css`/`.md`). The repository was created on
 2026-09-22 and its first commit landed on 2026-09-23, so everything below covers the **thirty-seven
 days** the script counts.
@@ -22,7 +24,7 @@ rots.
 
 | session | machine | where it ran | cost (USD) |
 |---|---|---|---|
-| `7054d16c` | Linux | the main checkout | 1397.39 |
+| `7054d16c` | Linux | the main checkout | 1848.66 (2026-11-30) |
 | `e0c60542` | macOS | the main checkout, 2026-09-22 → 2026-10-06 | 529.93 |
 | `62dacd8d` | Linux | worktree `binary-spinning-hickey` | 152.34 |
 | `efba1c3d` | Linux | worktree `ux-analyser` | 96.63 |
@@ -31,7 +33,7 @@ rots.
 | `a677bdb5` | Linux | a `.claude/worktrees/*` agent, 2026-10-16 | 2.88 |
 | `81055d9b` | Linux | `tmp/football-manager` | 0.01 |
 | `1a3e8cd8` | macOS | the main checkout, 2026-10-09 → 2026-10-13 | 0.00 — **reported, not real** |
-| **total** | | **9 sessions** | **2214.17** |
+| **total** | | **9 sessions** | **2665.44** |
 
 The Linux machine is **$1684.24 (76 %)** and the macOS machine **$529.93 (24 %)**. The macOS rows are
 the 2026-10-14 run there and are carried unchanged: this refresh ran on the Linux machine, which can
