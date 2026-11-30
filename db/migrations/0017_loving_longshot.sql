@@ -1,0 +1,3 @@
+ALTER TABLE "teams" ADD COLUMN "archived_at" timestamp with time zone;--> statement-breakpoint
+CREATE UNIQUE INDEX "team_members_active_user_unique" ON "team_members" USING btree ("team_id","user_id") WHERE "team_members"."left_at" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX "team_members_active_jersey_unique" ON "team_members" USING btree ("team_id","jersey_number") WHERE "team_members"."left_at" is null and "team_members"."jersey_number" is not null;

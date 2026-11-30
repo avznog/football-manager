@@ -7885,3 +7885,18 @@ screen calls the action — but it is a registered Server Action.
 
 Files: `lib/team/actions.ts`, `lib/team/password-reset.ts` (new), `lib/team/password-reset.test.ts`
 (new), `docs/DECISIONS.md` (233), `docs/SESSIONS.md`.
+
+## 2026-11-30 — Multi-tenancy, slice 1: integrity
+
+Decision **234**. Migration `0017`: `teams.archived_at` and two partial unique indexes on
+`team_members` (active user per team, active jersey per team). `joinWithExistingAccount` leans on the
+index. `memberIdsNamedBy` + `namesAnOutsider` refuse event batches naming another team's member.
+`getActor` orders memberships and drops archived teams; `getActiveTeam` lets a super admin who belongs
+to a team still be pinned to another.
+
+Gates: typecheck, eslint, `npm test` 1756, `db:reset` applies the migration and seeds, `npm run
+test:e2e` 11 passed (3.4 min).
+
+Files: `db/schema.ts`, `db/migrations/0017_loving_longshot.sql` + meta, `lib/auth/actions.ts`,
+`lib/auth/dal.ts`, `lib/match/append.ts`, `lib/match/events.ts` (+ test), `lib/match/ingest.ts`,
+`docs/DECISIONS.md` (234), `docs/SESSIONS.md`.

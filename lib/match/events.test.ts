@@ -18,6 +18,7 @@ import {
   isScoringEvent,
   matchEventBatchSchema,
   matchEventInputSchema,
+  memberIdsNamedBy,
   parseMatchEventPayload,
 } from "./events";
 
@@ -316,5 +317,34 @@ describe("orderMatchEvents (decision 147)", () => {
       "move",
       "sub",
     ]);
+  });
+});
+
+describe("memberIdsNamedBy", () => {
+  it("names the scorer and the assist of a goal", () => {
+    expect(memberIdsNamedBy({ type: "GOAL_FOR", payload: { scorerId: "a", assistId: "b" } })).toEqual([
+      "a",
+      "b",
+    ]);
+  });
+
+  it("names both sides of a substitution, not the slot", () => {
+    expect(
+      memberIdsNamedBy({ type: "SUBSTITUTION", payload: { outId: "a", inId: "b", slotId: "s" } }),
+    ).toEqual(["a", "b"]);
+  });
+
+  it("names every player of a composition", () => {
+    expect(
+      memberIdsNamedBy({
+        type: "LINEUP_APPLIED",
+        payload: { slots: [{ slotId: "s1", memberId: "a" }, { slotId: "s2", memberId: "b" }] },
+      }),
+    ).toEqual(["a", "b"]);
+  });
+
+  it("names nobody on a clock event or an anonymous goal", () => {
+    expect(memberIdsNamedBy({ type: "KICKOFF", payload: {} })).toEqual([]);
+    expect(memberIdsNamedBy({ type: "GOAL_FOR" })).toEqual([]);
   });
 });

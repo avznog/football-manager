@@ -181,6 +181,7 @@ export const INGEST_ERRORS = {
   notFound: "Ce match n’existe pas dans cette équipe.",
   finished: "Ce match est terminé : les corrections passent par une modification du match.",
   malformed: "Ces actions sont invalides et n’ont pas été enregistrées.",
+  outsider: "Une de ces actions nomme quelqu’un qui n’est pas de l’équipe : rien n’a été enregistré.",
   startingLineup:
     "La composition de départ ne s’annule pas : pour changer l’équipe sur le terrain, fais un changement.",
 } as const;

@@ -263,22 +263,35 @@ export async function joinWithExistingAccount(
 
       if (claimed.length === 0) throw new InviteUnavailableError();
 
-      await tx.insert(teamMembers).values({
-        teamId: resolution.invite.teamId,
-        userId: user.id,
-        role: resolution.invite.role,
-        isPlayer: true,
-      });
+      // The check above is a courtesy; `team_members_active_user_unique` is the rule. A second
+      // submit racing the first inserts nothing, and throwing gives the invite's use back.
+      const joined = await tx
+        .insert(teamMembers)
+        .values({
+          teamId: resolution.invite.teamId,
+          userId: user.id,
+          role: resolution.invite.role,
+          isPlayer: true,
+        })
+        .onConflictDoNothing()
+        .returning({ id: teamMembers.id });
+      if (joined.length === 0) throw new AlreadyMemberError();
     });
   } catch (error) {
     if (error instanceof InviteUnavailableError) {
       return { fieldErrors: { code: ["Ce code d'invitation vient d'être utilisé."] } };
     }
-    throw error;
+    if (!(error instanceof AlreadyMemberError)) throw error;
   }
 
   await setActiveTeam(resolution.invite.teamId);
   redirect("/");
+}
+
+class AlreadyMemberError extends Error {
+  constructor() {
+    super("already an active member of this team");
+  }
 }
 
 class InviteUnavailableError extends Error {

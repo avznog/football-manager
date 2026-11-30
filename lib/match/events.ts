@@ -533,3 +533,29 @@ export function remarkLabelFr(kind: RemarkKind): string {
 
 /** How a voided line reads in the timeline: « But 58’ — annulé ». */
 export const VOIDED_SUFFIX_FR = "annulé";
+
+/* -------------------------------------------------------------------------- */
+/* Who an event names                                                         */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Every `team_members.id` an event's payload names, in no particular order and possibly repeated.
+ *
+ * The ingestion boundary checks these against the match's own team (decision 234): the payload is
+ * `jsonb`, so nothing in the database stops a goal being credited to somebody from another team, and
+ * `finalizeMatch` would then freeze stats for him. Slot ids are not members and are not returned.
+ */
+export function memberIdsNamedBy(event: { type: MatchEventType; payload?: unknown }): string[] {
+  const payload = (event.payload ?? {}) as Record<string, unknown>;
+  const ids: string[] = [];
+  for (const key of ["scorerId", "assistId", "outId", "inId", "memberId"]) {
+    const value = payload[key];
+    if (typeof value === "string") ids.push(value);
+  }
+  if (event.type === "LINEUP_APPLIED" && Array.isArray(payload.slots)) {
+    for (const slot of payload.slots as { memberId?: unknown }[]) {
+      if (typeof slot?.memberId === "string") ids.push(slot.memberId);
+    }
+  }
+  return ids;
+}
