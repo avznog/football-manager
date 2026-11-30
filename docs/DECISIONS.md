@@ -9521,3 +9521,22 @@ right of the page header, at y 157; the bottom card is `lg:hidden`. Below `lg:` 
 header and the desktop copy share a wrapper that is a plain block at phone width, the desktop copy is
 `hidden` there, and the card stays at the bottom. Checked by building `main` and the fix the same way
 and diffing the 390 px page: identical in both themes.
+
+## 233 — A coach sets a password only for an account that is nothing but his team's
+
+**2026-11-30.** Found while planning multi-tenancy. `resetMemberPassword` checked that the target was a
+member of the coach's team and then rewrote `users.password_hash` — which is **global**: one account,
+one password, every team it belongs to. The super admin is a coach member of every team he founded
+(`createTeam`), so a coach of that team could have set the password that opens the whole application;
+likewise for a teammate who also plays in a second team, whose other coach agreed to nothing.
+
+Latent rather than live: no screen has ever called the action (it dates from M0), but it is a
+registered Server Action, so its id existing in a build was all that stood between a coach and the
+call. Not judged worth an emergency release; it ships with the next one.
+
+The rule is `coachPasswordResetRefusalFr` in `lib/team/password-reset.ts`, pure and tested: a coach is
+refused for the super admin's account, for an account active in any other team, and for a member who
+has left. The super admin is refused nothing. Those accounts are reset from the super-admin users list
+(the `/admin` slice of the multi-tenancy plan). `can()` stays the gate on « may this person reset passwords in this team »; this is a
+fact about the target, checked in the action, the same split as `wouldLeaveNoCoach`. Nothing here
+rotates or touches the super admin's own password — decision 132 stays closed.
