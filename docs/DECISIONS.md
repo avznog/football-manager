@@ -9567,6 +9567,50 @@ already was (decision 002); this is what an audit found missing before a second 
   applied to a super admin with no membership at all; one who belonged to a team was always sent back to
   it. That is the mechanism behind « open any team ».
 
+## 235 — The super admin's area, `/admin`: teams, accounts, archive, delete, open any team
+
+**2026-11-30.** Slice 2 of the multi-tenancy plan. The owner's calls, final: the team admin is the coach
+(two roles, as today); only the super admin creates teams; a user may belong to several; and the
+super admin gets one page with the teams (list, create), the accounts (list, password reset), archive and
+delete, and « open any team ».
+
+- **`/admin` is the one exception to invariant 5.** It lives in its own route group, `app/(admin)/`,
+  outside `requireTeamContext`; its layout asks for an actor and `platform:read`, and answers
+  `notFound()` to anybody else (decision 026's reasoning: a 403 confirms the page exists). The instance
+  he administers is not one team, and a freshly bootstrapped one has none — exactly when he needs the
+  page. So `requireTeamContext` sends a **super admin** with no team to `/admin`, and everybody else to
+  `/rejoindre` as before. Linked from the sidebar (`md:` up) and from a card on `/moi`, for him only.
+- **Platform actions in `can()`**: `platform:read`, `team:archive`, `team:delete`, `user:resetPassword`,
+  next to `team:create`, in one `PLATFORM_ACTIONS` set that answers false to everybody who is not super
+  admin, whatever `teamId` says. Every `/admin` mutation starts with `assertCan` on one of them.
+- **A team is created without the super admin as a member**, with a one-use **coach** invite code
+  (`invites`, seven days) printed to copy and send. He used to become the coach of every team he created
+  (decision 052's `/rejoindre` form), and so sat in its squad, could be named on its sheets and was a
+  coach member decision 233 had to guard against. The person who runs the team arrives with the code;
+  the super admin opens it whenever he needs to. `/rejoindre` no longer offers creation to anybody, and
+  the old `createTeam` action is gone; the inserts both paths share (`insertTeam`, `uniqueSlug`,
+  `mintInvite`) are in `lib/team/provision.ts`, which is not a `"use server"` file — every export of
+  one is callable from a browser, and these check nothing. Name, an optional slug (taken as typed and
+  refused if taken; derived and de-duplicated if empty) and the two kit colours.
+- **Archive is the usual answer, delete the rare one.** Archiving sets `teams.archived_at` (decision
+  234): the members lose the team, rights included, and land on `/rejoindre`, which tells them « Ton
+  équipe a été archivée. » rather than greeting them like a stranger; it is undone with one button.
+  Deleting is a confirmation page that counts what goes (matches, events, notes; the members who lose it,
+  said apart because their accounts stay), after decision 191. It deletes the team's **matches first**,
+  then the team, in one transaction: everything team-owned cascades from `teams`, but
+  `matches.competition_id` is `on delete restrict` and `competitions` cascades from `teams` in the same
+  statement, so leaving the order to trigger firing was a gamble. Then the same orphan count as
+  `deleteMatch`, rolling back if any table still points at the team. The `fm_team` cookie is cleared if
+  it pinned him to the team he deleted. Accounts are never deleted here.
+- **Accounts**: username, display name, every active team with its role (an archived one says so), the
+  super admin badge, a name search (a GET form; `q` is stripped from the analytics URL because it holds
+  a name), and a password reset for any account, which drops all its sessions — the path for whoever a
+  coach may not reset (decision 233). Columns are named one by one; no hash leaves the database.
+- **Open any team** is `switchTeam` with the team's id, then the calendar. While the super admin views a
+  team he is not a member of (`ActiveTeam.membershipId === null`), the app shell's header carries « Mode
+  administrateur — tu n’es pas membre de cette équipe » and « Revenir à l’administration », on every
+  screen: whatever he does there, he does to somebody else's team. His rights there are today's (all).
+
 ## 236 — Every script that touches a team's data, and the `info-radarlocal` jobs, name one team
 
 **2026-11-30.** Slice S3 of the multi-tenancy plan. Production may soon hold more than one team, and

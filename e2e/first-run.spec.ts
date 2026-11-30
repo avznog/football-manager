@@ -2,8 +2,10 @@
  * The first run of a freshly deployed instance (`docs/DEPLOY.md` §5, decision 052).
  *
  * After `npm run db:bootstrap` there is exactly one account, it is a super admin, and it is in no
- * team. Invariant 5 sends it to `/rejoindre` and nowhere else — so everything this instance will ever
- * be has to start on that one screen.
+ * team. Invariant 5 sends everybody else with no team to `/rejoindre`; him it sends to `/admin`
+ * (decision 235), where he creates the first team — without becoming its member — and gets the coach
+ * code to send to whoever will run it. Bugs 1 and 2 below were found on the screen that used to do
+ * this, `/rejoindre`; the steps that guard against them now walk `/admin`.
  *
  * ## What it is here to catch
  *
@@ -32,7 +34,7 @@ import { expect, test } from "@playwright/test";
 
 import { provisionFixture } from "./fixtures/provision";
 
-test("le premier lancement : un compte sans équipe en crée une et entre dans l’app", async ({
+test("le premier lancement : un compte sans équipe crée la première depuis l’administration", async ({
   page,
 }) => {
   const fixture = provisionFixture();
@@ -40,37 +42,39 @@ test("le premier lancement : un compte sans équipe en crée une et entre dans l
 
   /**
    * Named so the next run prunes it: the fixture deletes teams whose slug starts with `e2e-`, and
-   * this is the one team in the suite created through the interface rather than inserted, so its slug
-   * is whatever `slugify` makes of what we type here.
+   * this team is created through the interface rather than inserted, so its slug is whatever
+   * `slugify` makes of what we type here.
    */
   const teamName = `E2E ${fixture.runId} bootstrap`;
   const renamedTo = `E2E ${fixture.runId} renommée`;
 
-  await test.step("a super admin with no team lands on « Rejoindre », not in the app", async () => {
+  await test.step("a super admin with no team lands on /admin, not on « Rejoindre »", async () => {
     // Deliberately not the `login` helper: it asserts a landing on the calendar, and the whole point
-    // of this account is that it cannot get there yet (invariant 5).
+    // of this account is that it cannot get there yet.
     await page.goto("/connexion");
     await page.getByLabel("Nom d’utilisateur").fill(admin.username);
     await page.getByLabel("Mot de passe").fill(fixture.password);
     await page.getByRole("button", { name: "Se connecter" }).click();
 
-    await expect(page).toHaveURL(/\/rejoindre$/);
-    await expect(page.getByRole("heading", { name: "Crée ton équipe" })).toBeVisible();
-
-    // The screen must not send the first person on the instance to a coach who does not exist.
-    await expect(page.getByText("envoyé par ton coach")).toHaveCount(0);
-
-    // And the invite code is still there, below, for the ordinary case.
-    await expect(page.getByRole("heading", { name: /rejoins une équipe existante/i })).toBeVisible();
+    // Invariant 5's one exception (decision 235): `/rejoindre` offers no creation any more, so
+    // sending him there would be the dead end of decision 052 all over again.
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page.getByRole("heading", { name: "Nouvelle équipe" })).toBeVisible();
   });
 
-  await test.step("creating the team lands him inside the app, not back on the form", async () => {
+  await test.step("creating the team prints a coach code, and « Ouvrir » takes him inside", async () => {
     await page.getByLabel("Nom de l’équipe").fill(teamName);
     await page.getByRole("button", { name: "Créer l’équipe" }).click();
+    await expect(page.getByRole("status").filter({ hasText: teamName })).toContainText(
+      /[A-Z0-9]{4}-[A-Z0-9]{4}/,
+    );
 
-    // The regression that shipped: the team was created and the coach stayed on `/rejoindre`.
+    await page.getByRole("listitem", { name: teamName }).getByRole("button", { name: "Ouvrir" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Calendrier" })).toBeVisible();
-    await expect(page).not.toHaveURL(/\/rejoindre/);
+    // He is not a member, and every screen says so.
+    await expect(
+      page.getByText("Mode administrateur — tu n’es pas membre de cette équipe"),
+    ).toBeVisible();
   });
 
   await test.step("the empty squad says what to do next instead of being a blank box", async () => {

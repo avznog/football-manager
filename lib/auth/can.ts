@@ -29,8 +29,20 @@ export type Actor = {
 };
 
 export type Action =
-  // Platform
+  // Platform — the super admin's alone, on no team in particular (decision 235). `/admin` passes
+  // `teamId: ""`, which no membership can match.
   | "team:create"
+  /** Read the `/admin` area: every team and every account of the instance. */
+  | "platform:read"
+  /** Take a team out of use, or bring it back. Reversible: nothing is deleted. */
+  | "team:archive"
+  /** Delete a team and everything it owns. Its accounts stay — they may belong elsewhere. */
+  | "team:delete"
+  /**
+   * Set any account's password. The coach's `member:resetPassword` stops at an account that is only
+   * his team's (decision 233); this is the path for everybody else.
+   */
+  | "user:resetPassword"
   // Team administration
   | "team:update"
   | "team:appointCoach"
@@ -117,6 +129,15 @@ export type Context = {
   };
 };
 
+/** Actions nobody but the super admin performs (decision 235). A coach is not one of them. */
+const PLATFORM_ACTIONS = new Set<Action>([
+  "team:create",
+  "platform:read",
+  "team:archive",
+  "team:delete",
+  "user:resetPassword",
+]);
+
 /** Actions a coach of the team may perform. */
 const COACH_ACTIONS = new Set<Action>([
   "team:update",
@@ -153,8 +174,8 @@ const SELF_ACTIONS = new Set<Action>([
 export function can(actor: Actor, action: Action, context: Context): boolean {
   if (actor.isSuperAdmin) return true;
 
-  // Creating a team is a platform action reserved to the super admin.
-  if (action === "team:create") return false;
+  // Platform actions are reserved to the super admin, whatever the teamId says.
+  if (PLATFORM_ACTIONS.has(action)) return false;
 
   const membership = actor.memberships.find((m) => m.teamId === context.teamId);
   if (!membership) return false;

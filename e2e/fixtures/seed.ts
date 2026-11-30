@@ -174,8 +174,8 @@ async function createTeam(runId: string): Promise<Fixture> {
 
   /**
    * The first-run account: super admin, deliberately **without** a `team_members` row. That is the
-   * whole point — `requireTeamContext` bounces a user with no team to `/rejoindre` (invariant 5), and
-   * the spec checks that screen is not the dead end it used to be.
+   * whole point — `requireTeamContext` bounces a super admin with no team to `/admin` (decision 235),
+   * and the first-run and admin specs start from that screen.
    */
   const adminUsername = `${PREFIX}${runId}-admin`;
   await db.insert(users).values({

@@ -7938,3 +7938,43 @@ Gates: typecheck clean, lint clean, `npm test` **1763**.
 
 Files: `lib/scripts/team-arg.ts` (new), `lib/scripts/team-arg.test.ts` (new), the twelve scripts above (`refreeze-stats` for its header only),
 `.github/workflows/old-app.yml`, `docs/DEPLOY.md`, `docs/DECISIONS.md` (236), `docs/SESSIONS.md`.
+
+## 2026-11-30 — Multi-tenancy, slice 2: the super admin's area, `/admin`
+
+Decision **235**. A route group `app/(admin)/` outside the team guard, 404 unless `platform:read`;
+`requireTeamContext` sends a super admin with no team there instead of `/rejoindre`. Linked from the
+sidebar and a `/moi` card, for him only. New `can()` platform actions (`platform:read`, `team:archive`,
+`team:delete`, `user:resetPassword`) in one `PLATFORM_ACTIONS` set beside `team:create`.
+
+- **Équipes** (`/admin`): every team with members, matches, last match played and an archived badge;
+  « Nouvelle équipe » (name, optional slug, colours) creates it **without** him as member and prints a
+  one-use coach code. « Ouvrir » (`switchTeam`), « Archiver » / « Désarchiver », « Supprimer » →
+  `/admin/equipes/[id]/supprimer`, which counts what goes and deletes the matches first, then the team,
+  with an orphan check (`matches.competition_id` is `restrict`).
+- **Comptes** (`/admin/comptes`): accounts, their teams and roles, a GET search, a password reset that
+  drops the account's sessions. `q` is stripped from the analytics URL; `equipes/[id]` is redacted.
+- The old `createTeam` action and `/rejoindre`'s creation form are gone; the shared inserts are
+  `lib/team/provision.ts`. `/rejoindre` says « Ton équipe a été archivée. » to a member of an archived
+  team. The app shell shows « Mode administrateur — tu n’es pas membre de cette équipe » while he views
+  a team he is not in.
+
+Found by looking at the screenshots, not by a test: the team list said « 0 membre · 0 match » for every
+team — `${teams.id}` inside a subquery rendered as a bare `"id"` and bound to the inner table. The e2e
+spec now asserts the fixture team's nine members. And the sidebar slid its theme toggle off-screen
+under the taller header; it is offset when the banner shows.
+
+Checked at 390 and 1440 px, light and dark: `/admin`, `/admin/comptes` (reset form open), the deletion
+confirmation, the calendar under the banner, `/moi` with the administration card. Not looked at: the
+`/rejoindre` archived line in a browser (it is asserted by the e2e spec).
+
+Gates: typecheck, eslint, `npm test` 1778 (+22), `npm run test:e2e` **12 passed** (4.1 min, port
+3111, on a database of its own).
+
+Files: `app/(admin)/layout.tsx`, `app/(admin)/admin/{page.tsx,comptes/page.tsx,equipes/[id]/supprimer/page.tsx}`,
+`app/(admin)/admin/_components/{admin-nav,create-team-form,reset-password-form}.tsx` (all new);
+`lib/admin/{actions,queries,labels,validation}.ts` + tests (new); `lib/team/provision.ts` (new);
+`lib/auth/can.ts` (+ test), `lib/auth/dal.ts`, `lib/team/actions.ts`, `lib/team/queries.ts`,
+`lib/analytics/redact.ts` (+ test), `components/nav/app-shell.tsx`, `app/(app)/layout.tsx`,
+`app/(app)/moi/page.tsx`, `app/(auth)/rejoindre/page.tsx`, `app/(auth)/rejoindre/create-team-form.tsx`
+(deleted), `e2e/admin.spec.ts` (new), `e2e/first-run.spec.ts`, `e2e/fixtures/seed.ts`,
+`docs/DECISIONS.md` (235), `docs/SESSIONS.md`.

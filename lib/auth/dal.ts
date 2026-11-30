@@ -15,11 +15,11 @@ import { cache } from "react";
 
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { db } from "@/db/client";
 import { teamMembers, teams, users } from "@/db/schema";
-import type { Actor } from "./can";
+import { can, type Actor } from "./can";
 import { ACTIVE_TEAM_COOKIE } from "./cookies";
 import { type SessionState, signedOutDestination } from "./session-state";
 import { readSessionState } from "./session";
@@ -183,11 +183,25 @@ export const getActiveTeam = cache(async (): Promise<ActiveTeam | null> => {
 
 /**
  * Guard for every screen inside the application shell: authenticated **and** in a team.
- * A user with no team can reach nothing but `/rejoindre` (`CLAUDE.md`, invariant 5).
+ * A user with no team can reach nothing but `/rejoindre` (`CLAUDE.md`, invariant 5) — except the
+ * super admin, who is sent to `/admin`: the one screen from which he can create a team, or open one
+ * (decision 235). `/admin` is outside this guard and has its own (`app/(admin)/layout.tsx`).
  */
 export async function requireTeamContext(): Promise<{ actor: Actor; team: ActiveTeam }> {
   const actor = await requireActor();
   const team = await getActiveTeam();
-  if (!team) redirect("/rejoindre");
+  if (!team) redirect(actor.isSuperAdmin ? "/admin" : "/rejoindre");
   return { actor, team };
+}
+
+/**
+ * Guard for every `/admin` page (decision 235). Each page calls it itself rather than trusting
+ * `app/(admin)/layout.tsx`: on a client-side navigation Next may fetch a page segment without
+ * re-rendering its layout, so a check that lives only in the layout is not a check on the page.
+ * `notFound()`, not a refusal, so the area does not advertise itself.
+ */
+export async function requireSuperAdmin(): Promise<Actor> {
+  const actor = await requireActor();
+  if (!can(actor, "platform:read", { teamId: "" })) notFound();
+  return actor;
 }

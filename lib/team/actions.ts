@@ -8,100 +8,34 @@
  * cookie must not be able to widen anybody's reach.
  */
 
-import { randomBytes } from "node:crypto";
-
 import { and, eq, isNull, sql as raw } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { db } from "@/db/client";
-import { competitions, invites, sessions, teamMembers, teams, users } from "@/db/schema";
+import { invites, sessions, teamMembers, teams, users } from "@/db/schema";
 import { assertCan } from "@/lib/auth/can";
-import { defaultCompetitionRows } from "@/lib/competition/defaults";
 import { requireActor } from "@/lib/auth/dal";
 import { hashPassword } from "@/lib/auth/password";
 import { passwordSchema, type FormState, toFormState } from "@/lib/auth/validation";
-import { setActiveTeam } from "@/lib/auth/actions";
 import { CREST_KEEP } from "./crest";
 import { wouldLeaveNoCoach } from "./coaches";
 import { coachPasswordResetRefusalFr } from "./password-reset";
+import { mintInvite } from "./provision";
 import { getActiveCoachIds } from "./queries";
-import { INVITE_TTL_DAYS, generateInviteCode } from "./invite-code";
 import {
   createInviteSchema,
-  createTeamSchema,
   memberTargetSchema,
-  slugify,
   teamRoleSchema,
   updateMemberSchema,
   updateTeamSchema,
 } from "./validation";
 
-/** Creates a team and makes the caller its first coach. Super admin only (decision 002). */
-export async function createTeam(_prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requireActor();
-
-  const parsed = createTeamSchema.safeParse({
-    name: formData.get("name"),
-    primaryColor: formData.get("primaryColor") || undefined,
-    secondaryColor: formData.get("secondaryColor") || undefined,
-  });
-  if (!parsed.success) return toFormState(parsed.error);
-
-  // `teamId` is meaningless for a create; `can()` reads it, so pass a placeholder that no
-  // membership can match. Only a super admin gets past this.
-  assertCan(actor, "team:create", { teamId: "" });
-
-  const teamId = await db.transaction(async (tx) => {
-    const [team] = await tx
-      .insert(teams)
-      .values({
-        name: parsed.data.name,
-        slug: await uniqueSlug(tx, slugify(parsed.data.name)),
-        primaryColor: parsed.data.primaryColor,
-        secondaryColor: parsed.data.secondaryColor,
-      })
-      .returning({ id: teams.id });
-
-    await tx.insert(teamMembers).values({
-      teamId: team.id,
-      userId: actor.userId,
-      role: "coach",
-      isPlayer: false,
-    });
-
-    // The four competitions every team starts with (decision 107). In the same transaction as the
-    // team, because a team with an empty list cannot program a single match: the coach would reach
-    // « Nouveau match » and find a sentence telling him to go back where he came from. He renames,
-    // adds and archives them from the team page afterwards.
-    await tx.insert(competitions).values(defaultCompetitionRows(team.id));
-
-    return team.id;
-  });
-
-  await setActiveTeam(teamId);
-  revalidatePath("/equipe");
-  // Into the app, like the join actions do (`lib/auth/actions.ts`). Without this the coach stays on
-  // `/rejoindre` looking at the form he has just submitted, with no sign that anything happened:
-  // the screen he was sent to for having no team does not know he now has one.
-  redirect("/");
-}
-
-/** The handle Drizzle hands to a `db.transaction` callback. */
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-/** Appends `-2`, `-3`… until the slug is free. Teams are few; a loop is honest and clear. */
-async function uniqueSlug(tx: Tx, base: string): Promise<string> {
-  const root = base || "equipe";
-  for (let suffix = 1; ; suffix++) {
-    const candidate = suffix === 1 ? root : `${root}-${suffix}`;
-    const taken = await tx.query.teams.findFirst({
-      where: eq(teams.slug, candidate),
-      columns: { id: true },
-    });
-    if (!taken) return candidate;
-  }
-}
+/*
+ * Creating a team is not here any more. It is the super admin's, from `/admin`, and it creates the
+ * team **without** making him a member (`createTeamAsAdmin` in `lib/admin/actions.ts`, decision 235).
+ * The inserts both paths share live in `./provision.ts`.
+ */
 
 export async function updateTeam(_prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireActor();
@@ -145,12 +79,7 @@ export type CreateInviteState =
   | { error?: string; fieldErrors?: Record<string, string[]> }
   | undefined;
 
-/**
- * Mints an invite code. Returns it so the coach can copy it straight into WhatsApp.
- *
- * The unique constraint on `invites.code` is the real guard against a collision: retry on
- * conflict rather than checking first, which would be a race.
- */
+/** Mints an invite code (`mintInvite`). Returns it so the coach can copy it straight into WhatsApp. */
 export async function createInvite(
   _prev: CreateInviteState,
   formData: FormData,
@@ -170,27 +99,15 @@ export async function createInvite(
     assertCan(actor, "team:appointCoach", { teamId: parsed.data.teamId });
   }
 
-  const expiresAt = new Date(Date.now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
-
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const code = generateInviteCode(randomBytes);
-    const inserted = await db
-      .insert(invites)
-      .values({
-        teamId: parsed.data.teamId,
-        code,
-        role: parsed.data.role,
-        maxUses: parsed.data.maxUses,
-        expiresAt,
-        createdBy: actor.userId,
-      })
-      .onConflictDoNothing({ target: invites.code })
-      .returning({ code: invites.code });
-
-    if (inserted.length > 0) {
-      revalidatePath("/equipe");
-      return { code: inserted[0].code };
-    }
+  const code = await mintInvite(db, {
+    teamId: parsed.data.teamId,
+    role: parsed.data.role,
+    maxUses: parsed.data.maxUses,
+    createdBy: actor.userId,
+  });
+  if (code) {
+    revalidatePath("/equipe");
+    return { code };
   }
 
   return { error: "Impossible de générer un code pour le moment. Réessaie." };
