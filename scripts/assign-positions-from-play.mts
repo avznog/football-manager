@@ -2,9 +2,12 @@
  * Fills every player's preferred positions from where he has actually played.
  *
  * ```bash
- *   DATABASE_URL='…' npx tsx --conditions=react-server scripts/assign-positions-from-play.mts
- *   DATABASE_URL='…' npx tsx --conditions=react-server scripts/assign-positions-from-play.mts --commit
+ *   DATABASE_URL='…' npx tsx --conditions=react-server scripts/assign-positions-from-play.mts --team les-7-orteils-de-la-main
+ *   … --commit
  * ```
+ *
+ * `--team <slug>` (or `TEAM_SLUG`) is **required** (decision 236): only that team's active members
+ * are read and rewritten. Before it, every team's members in the database were.
  *
  * ## Why this exists
  *
@@ -57,6 +60,7 @@ import "../db/load-env";
 import postgres from "postgres";
 
 import { POSITION_CODES, POSITION_BY_CODE, type PositionCode } from "../db/reference";
+import { teamOrRefuse, teamSlugOrRefuse } from "../lib/scripts/team-arg";
 
 const PREVIEW_HOST = "ep-raspy-fire-zam9gi7k";
 const PRODUCTION_HOST = "ep-gentle-cherry";
@@ -74,6 +78,8 @@ function refuse(message: string): never {
   console.error(`ABANDON : ${message}`);
   process.exit(1);
 }
+
+const teamSlug = teamSlugOrRefuse(refuse);
 
 const url = process.env.DATABASE_URL;
 if (!url) refuse("DATABASE_URL n'est pas défini.");
@@ -129,7 +135,9 @@ export function wishesFor(byCode: ReadonlyMap<string, number>): Wish[] {
 const sql = postgres(url!, { max: 1 });
 
 console.log(`postes     ${redact(url!)}`);
-console.log(`postes     ${commit ? "ÉCRITURE (--commit)" : "simulation — rien ne sera écrit"}\n`);
+console.log(`postes     ${commit ? "ÉCRITURE (--commit)" : "simulation — rien ne sera écrit"}`);
+const team = await teamOrRefuse(sql, teamSlug, refuse);
+console.log(`postes     équipe ${team.name} (${team.slug})\n`);
 
 const rows = (await sql`
   select p.team_member_id as "memberId", u.display_name as name, p.position_code as code,
@@ -137,7 +145,7 @@ const rows = (await sql`
   from match_player_positions p
   join team_members tm on tm.id = p.team_member_id
   join users u on u.id = tm.user_id
-  where tm.left_at is null
+  where tm.team_id = ${team.id} and tm.left_at is null
   group by 1, 2, 3
 `) as unknown as Row[];
 
@@ -153,6 +161,8 @@ for (const row of rows) {
 const existing = (await sql`
   select pp.team_member_id as "memberId", pp.position_code as code, pp.preference
   from player_positions pp
+  join team_members tm on tm.id = pp.team_member_id
+  where tm.team_id = ${team.id}
 `) as unknown as { memberId: string; code: string; preference: string }[];
 const existingByMember = new Map<string, Map<string, string>>();
 for (const row of existing) {
@@ -209,7 +219,7 @@ for (const row of plan) {
 const untouched = (await sql`
   select u.display_name as name, tm.role, tm.is_player as "isPlayer"
   from team_members tm join users u on u.id = tm.user_id
-  where tm.left_at is null
+  where tm.team_id = ${team.id} and tm.left_at is null
     and tm.id not in (select team_member_id from match_player_positions)
   order by u.display_name
 `) as unknown as { name: string; role: string; isPlayer: boolean }[];
@@ -252,6 +262,7 @@ const check = (await sql`
   from player_positions pp
   join team_members tm on tm.id = pp.team_member_id
   join users u on u.id = tm.user_id
+  where tm.team_id = ${team.id}
   group by 1 order by 1
 `) as unknown as { name: string; primaries: number; total: number }[];
 
@@ -265,7 +276,8 @@ if (manyPrimaries.length > 0) {
 
 const unknownCodes = (await sql`
   select distinct pp.position_code as code from player_positions pp
-  where pp.position_code not in ${sql(POSITION_CODES as unknown as string[])}
+  join team_members tm on tm.id = pp.team_member_id
+  where tm.team_id = ${team.id} and pp.position_code not in ${sql(POSITION_CODES as unknown as string[])}
 `) as unknown as { code: string }[];
 if (unknownCodes.length > 0) {
   refuse(`Codes hors vocabulaire écrits : ${unknownCodes.map((r) => r.code).join(", ")}`);

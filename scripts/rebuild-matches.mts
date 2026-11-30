@@ -5,8 +5,8 @@
  *
  * ```bash
  * DATABASE_URL='postgresql://…@ep-raspy-fire-zam9gi7k.c-2.eu-west-2.aws.neon.tech/neondb?sslmode=require' \
- *   npx tsx --conditions=react-server scripts/rebuild-matches.mts            # dry run
- * DATABASE_URL='…' npx tsx --conditions=react-server scripts/rebuild-matches.mts --commit
+ *   npx tsx --conditions=react-server scripts/rebuild-matches.mts --team les-7-orteils-de-la-main   # dry run
+ * DATABASE_URL='…' npx tsx --conditions=react-server scripts/rebuild-matches.mts --team … --commit
  * ```
  *
  * `--conditions=react-server` is not optional: `db/client.ts` and the whole `lib/match` tree are
@@ -81,6 +81,9 @@
  *
  * ## Safety
  *
+ *  - **requires `--team <slug>` (or `TEAM_SLUG`)** and looks the three matches up in that team only
+ *    (decision 236): another team's match on the same day against the same opponent is neither a
+ *    candidate nor a reason to abort, and names resolve among that team's members only;
  *  - refuses any `DATABASE_URL` that does not contain the preview endpoint or a localhost host;
  *  - refuses outright anything containing the production endpoint;
  *  - refuses a `-pooler` host (`COORDINATION.md`: a `pg_restore`'s empty `search_path` survives on a
@@ -97,7 +100,7 @@ import { resolve } from "node:path";
 
 import { and, asc, eq, sql } from "drizzle-orm";
 
-// `rawSql` is the postgres.js tag, imported only to close the pool at the end; `sql` above is
+// `rawSql` is the postgres.js tag, imported to resolve `--team` and close the pool; `sql` above is
 // Drizzle's expression builder, and the two must not share a name.
 import { db, sql as rawSql } from "../db/client";
 import {
@@ -130,6 +133,7 @@ import {
   type MatchEventType,
 } from "../lib/match/events";
 import { finalizeMatchById } from "../lib/match/finalize";
+import { teamOrRefuse, teamSlugOrRefuse } from "../lib/scripts/team-arg";
 import { deterministicUuid } from "../lib/match/ids";
 import type { SlotInfo } from "../lib/match/lineup";
 import { reduceMatch, type MatchEventRecord, type MatchState } from "../lib/match/reducer";
@@ -1259,6 +1263,7 @@ async function reportStored(plan: Plan, nameOf: (memberId: string) => string): P
 
 async function main(): Promise<void> {
   const commit = process.argv.includes("--commit");
+  const teamSlug = teamSlugOrRefuse(fail);
 
   /* ---- the guard, before anything is read ------------------------------- */
 
@@ -1292,6 +1297,8 @@ async function main(): Promise<void> {
   console.log(
     `mode      ${commit ? "ÉCRITURE (--commit)" : "simulation (ajoute --commit pour écrire)"}`,
   );
+  const team = await teamOrRefuse(rawSql, teamSlug, fail);
+  console.log(`équipe    ${team.name} (${team.slug})`);
 
   /* ---- the sheets ------------------------------------------------------- */
 
@@ -1315,7 +1322,8 @@ async function main(): Promise<void> {
       periodMinutes: matches.periodMinutes,
       entryMode: matches.entryMode,
     })
-    .from(matches);
+    .from(matches)
+    .where(eq(matches.teamId, team.id));
 
   const targets = new Map<string, TargetMatch>();
   for (const spec of file.matches) {
@@ -1331,9 +1339,7 @@ async function main(): Promise<void> {
     );
     targets.set(spec.key, { ...found[0], kickoffAt: new Date(found[0].kickoffAt) });
   }
-  const teamIds = new Set([...targets.values()].map((target) => target.teamId));
-  check(teamIds.size === 1, "Les matchs visés n'appartiennent pas à la même équipe.");
-  const teamId = [...teamIds][0];
+  const teamId = team.id;
 
   const members = await db
     .select({

@@ -26,6 +26,14 @@
  * to look at: a played match, a match typed up afterwards, one still to come, ratings. Run
  * `npm run db:reset` first, walk the output, then look at the PNGs it points you at.
  *
+ * ## Which team
+ *
+ * `--team <slug>` (or `TEAM_SLUG`), and **`as-dimanche` by default** — the demo team `db/seed.ts`
+ * creates, which is what `npm run db:reset` leaves to walk (decision 236). It used to take « the team
+ * with the most active members », which was the demo season only for as long as nothing bigger was
+ * lying in the database; on a restore of production it would have walked a real team instead.
+ * `npm run audit:screens -- --team <slug>` walks another one.
+ *
  * ## Why the ids are discovered and not written down
  *
  * The first version of this script hardcoded the demo match ids. `npm run db:reset` regenerates them,
@@ -37,6 +45,10 @@ import "../db/load-env";
 
 import { chromium, type ConsoleMessage, type Page } from "@playwright/test";
 import { sql } from "../db/client";
+import { teamOrRefuse, teamSlugOrRefuse } from "../lib/scripts/team-arg";
+
+/** The demo team of `db/seed.ts` (its `TEAM_SLUG`), walked when no `--team` is given. */
+const DEMO_TEAM_SLUG = "as-dimanche";
 
 /** The seed's password for every demo account (`DEMO_PASSWORD` in `db/seed.ts`). */
 const PASSWORD = process.env.AUDIT_PASSWORD ?? "motdepasse";
@@ -114,15 +126,11 @@ async function one<T extends Record<string, unknown>>(
 }
 
 async function discover(): Promise<{ coach: string; player: string; targets: Target[] }> {
-  // The team with the most active members: the demo season, and not a fixture team an interrupted
-  // e2e run left lying around.
-  const team = await one(
-    "une équipe",
-    await sql<{ id: string }[]>`
-      select t.id, count(m.id) as members
-      from teams t join team_members m on m.team_id = t.id and m.left_at is null
-      group by t.id order by members desc limit 1`,
-  );
+  // Named, never guessed (decision 236): the demo team unless `--team` says otherwise.
+  const stop = (message: string): never => {
+    throw new Error(message);
+  };
+  const team = await teamOrRefuse(sql, teamSlugOrRefuse(stop, DEMO_TEAM_SLUG), stop);
 
   const coach = await one(
     "un coach",

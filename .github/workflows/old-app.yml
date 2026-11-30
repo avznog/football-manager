@@ -30,6 +30,20 @@
 # `SUPABASE_SERVICE_ROLE_KEY` — writes the old app. Only `push-match` uses it.
 # `SUPABASE_ACCESS_TOKEN` — reads the old app over the Management API. Only `sync-ratings` uses it.
 #
+# ## The team, a repository variable
+#
+# `OLD_APP_TEAM_SLUG` — the slug of the team `info-radarlocal` belongs to, in production
+# `les-7-orteils-de-la-main`. A repository **variable** (Settings → Secrets and variables → Actions →
+# Variables), not a secret: a slug is no credential, and the scripts print it. It reaches every script
+# as `TEAM_SLUG`, and every query those scripts make on our side is scoped to that team (decision 236):
+# without it `push-match` would pick the latest finished match of **any** team in production and map
+# its players onto the old app by first name. Both jobs refuse to start when it is empty.
+#
+# **The scoping lives in the scripts, and the scripts come from the resolved release** (below). A
+# release cut before decision 236 ignores `TEAM_SLUG` and reads every team — which is only the same
+# thing while production holds a single team. Once it holds two, run these jobs at a release that
+# contains decision 236, or at `main`.
+#
 # The two Supabase secrets are **not** one secret used twice, though a Management API token can fetch
 # the service-role key and so could have served both. Keeping them apart means the job that only reads
 # cannot write, and the job that writes the old app has no account-level access at all.
@@ -133,11 +147,17 @@ jobs:
           cache: npm
       - run: npm ci
 
-      - name: Refuse early if a secret is missing
+      - name: Refuse early if a secret or the team is missing
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TEAM_SLUG: ${{ vars.OLD_APP_TEAM_SLUG }}
         run: |
+          if [ -z "$TEAM_SLUG" ]; then
+            echo "::error::Set the repository variable OLD_APP_TEAM_SLUG to the slug of the team" \
+                 "info-radarlocal belongs to (les-7-orteils-de-la-main): Settings → Secrets and" \
+                 "variables → Actions → Variables." && exit 1
+          fi
           if [ -z "$DATABASE_URL" ]; then
             echo "::error::The DATABASE_URL repository secret is not set." && exit 1
           fi
@@ -159,6 +179,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TEAM_SLUG: ${{ vars.OLD_APP_TEAM_SLUG }}
           INPUT_COMMIT: ${{ inputs.commit }}
           INPUT_REPLACE: ${{ inputs.replace }}
           INPUT_KICKOFF: ${{ inputs.kickoff }}
@@ -185,12 +206,18 @@ jobs:
           cache: npm
       - run: npm ci
 
-      - name: Refuse early if a secret is missing
+      - name: Refuse early if a secret or the team is missing
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TEAM_SLUG: ${{ vars.OLD_APP_TEAM_SLUG }}
         run: |
+          if [ -z "$TEAM_SLUG" ]; then
+            echo "::error::Set the repository variable OLD_APP_TEAM_SLUG to the slug of the team" \
+                 "info-radarlocal belongs to (les-7-orteils-de-la-main): Settings → Secrets and" \
+                 "variables → Actions → Variables." && exit 1
+          fi
           if [ -z "$DATABASE_URL" ]; then
             echo "::error::The DATABASE_URL repository secret is not set." && exit 1
           fi
@@ -208,6 +235,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TEAM_SLUG: ${{ vars.OLD_APP_TEAM_SLUG }}
           INPUT_COMMIT: ${{ inputs.commit }}
         run: |
           args=(--production)
@@ -225,6 +253,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TEAM_SLUG: ${{ vars.OLD_APP_TEAM_SLUG }}
           INPUT_COMMIT: ${{ inputs.commit }}
         run: |
           if [ ! -f scripts/push-ratings-to-old-app.mts ]; then

@@ -16,6 +16,11 @@
  * with nothing typed (decision 121) — is left exactly as it is: `finalizeMatch` declines it and says
  * so, and this script counts it rather than inventing a freeze.
  *
+ * **Every team, on purpose, and no `--team`** (decision 236). It writes no fact about a team: each
+ * match is replayed through `finalizeMatchById` under its **own** `team_id`, and the rows it replaces
+ * are a cache of that match's own log. A migration that changes the cache's shape has to backfill every
+ * team's matches, so scoping this to one would leave the others stale.
+ *
  * ## Safety
  *
  * Refuses a `DATABASE_URL` that is not on `localhost`/`127.0.0.1` unless `--allow-remote` is passed,
