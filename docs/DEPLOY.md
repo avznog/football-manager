@@ -566,6 +566,44 @@ Notes worth having before something surprises you:
 - `npm run test:e2e` still drives `localhost` on the host (decision 043); point its `DATABASE_URL`
   at the compose Postgres if you want to use it instead of Homebrew.
 
+## Backups
+
+A nightly encrypted dump of **production** to Google Drive (decision 238), mirrored from lawyer-crm.
+`.github/workflows/backup.yml` runs `scripts/backup.sh` at 02:30 UTC, and on demand from the Actions tab:
+
+    pg_dump --format=custom (postgres:18, Neon's direct host, read-only session)
+      → age (your public key)  → rclone  → <folder>/prod/daily/  (+ /prod/monthly/ on the 1st run of a month)
+    retention: 30 days of dailies, ~12 monthlies
+
+The plaintext never touches disk; rows of `sessions` are left out; nothing is uploaded if the file is
+not an age file, is under 65 000 bytes, or holds fewer than 18 tables. The production `DATABASE_URL`
+secret is reused: its `-pooler` host is rewritten to the direct one, which `pg_dump` needs. Neon's
+point-in-time restore stays the first line of recovery; this is the second.
+
+**Setup — once, by the owner.** The same Google OAuth client, token and age key as lawyer-crm work:
+
+| Name | Kind | Value |
+|---|---|---|
+| `AGE_RECIPIENT` | variable | your age **public** key (`age1…`, the same as lawyer-crm's); the private key stays offline |
+| `RCLONE_GDRIVE_CLIENT_ID`, `RCLONE_GDRIVE_CLIENT_SECRET` | secrets | the Google OAuth client (Desktop app) lawyer-crm uses |
+| `RCLONE_GDRIVE_TOKEN` | secret | rclone's token JSON for that client (`rclone authorize drive …`) |
+| `RCLONE_GDRIVE_FOLDER_ID` | variable or secret | the Drive folder rclone created; the dumps go in `football-manager-backups/prod/` below it |
+| `BACKUP_GDRIVE_DIR` | variable, optional | another sub-folder name than `football-manager-backups` |
+| `BACKUP_DATABASE_URL` | secret, optional | a dedicated read-only role instead of `DATABASE_URL` |
+
+Then run **backup** once by hand from the Actions tab and read its summary: size, tables, copies kept.
+
+**Restore.** `age -d -i <your key> fm-prod-….dump.age | pg_restore --no-owner --no-privileges
+--dbname=<an empty database>`, with a `pg_restore` 18. Never over production: restore next to it,
+check, then decide (decision 201's one-way rule still holds).
+
+**Restore test, monthly, opt-in.** `backup-restore-test.yml` runs on the 3rd at 05:00 UTC only when the
+variable `AGE_RESTORE_TEST_RECIPIENT` is set (a second age key whose private half is the secret
+`AGE_RESTORE_TEST_KEY`). It decrypts the newest daily, restores it into a throwaway postgres:18,
+compares the migration journal and the schema with a fresh migrate of the latest tag, and prints row
+counts only. The trade-off: whoever can read the repository's Actions secrets can then decrypt every
+backup.
+
 ## Environment variables, all of them
 
 | Variable | Where | Why |
