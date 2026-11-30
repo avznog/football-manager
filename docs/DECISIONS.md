@@ -9537,6 +9537,6 @@ call. Not judged worth an emergency release; it ships with the next one.
 The rule is `coachPasswordResetRefusalFr` in `lib/team/password-reset.ts`, pure and tested: a coach is
 refused for the super admin's account, for an account active in any other team, and for a member who
 has left. The super admin is refused nothing. Those accounts are reset from the super-admin users list
-(decision 234). `can()` stays the gate on « may this person reset passwords in this team »; this is a
+(the `/admin` slice of the multi-tenancy plan). `can()` stays the gate on « may this person reset passwords in this team »; this is a
 fact about the target, checked in the action, the same split as `wouldLeaveNoCoach`. Nothing here
 rotates or touches the super admin's own password — decision 132 stays closed.
