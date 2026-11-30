@@ -13,7 +13,7 @@ import "server-only";
 
 import { cache } from "react";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -66,7 +66,13 @@ export const getActor = cache(async (): Promise<Actor | null> => {
       isPlayer: teamMembers.isPlayer,
     })
     .from(teamMembers)
-    .where(and(eq(teamMembers.userId, user.id), isNull(teamMembers.leftAt)));
+    // An archived team is out of use: its members lose it, rights included (decision 234). The
+    // order is the fallback team's — the oldest membership, the same one on every request.
+    .innerJoin(teams, eq(teams.id, teamMembers.teamId))
+    .where(
+      and(eq(teamMembers.userId, user.id), isNull(teamMembers.leftAt), isNull(teams.archivedAt)),
+    )
+    .orderBy(asc(teamMembers.joinedAt), asc(teamMembers.id));
 
   return { userId: user.id, isSuperAdmin: user.isSuperAdmin, memberships };
 });
@@ -128,13 +134,20 @@ export const getActiveTeam = cache(async (): Promise<ActiveTeam | null> => {
   const store = await cookies();
   const preferred = store.get(ACTIVE_TEAM_COOKIE)?.value;
 
-  const membership =
-    (preferred && actor.memberships.find((m) => m.teamId === preferred)) || actor.memberships[0];
+  const preferredMembership = preferred
+    ? actor.memberships.find((m) => m.teamId === preferred)
+    : undefined;
 
-  // A super admin with no membership may still be pinned to a team by the cookie.
-  if (!membership && actor.isSuperAdmin && preferred) {
-    const team = await db.query.teams.findFirst({ where: eq(teams.id, preferred) });
-    if (!team) return null;
+  // A super admin may be pinned by the cookie to a team he is not a member of — archived ones
+  // included — even when he belongs to others: that is « open any team » (decision 234).
+  const pinned =
+    !preferredMembership && actor.isSuperAdmin && preferred
+      ? await db.query.teams.findFirst({ where: eq(teams.id, preferred) })
+      : undefined;
+  const membership = preferredMembership ?? (pinned ? undefined : actor.memberships[0]);
+
+  if (pinned) {
+    const team = pinned;
     return {
       id: team.id,
       name: team.name,

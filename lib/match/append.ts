@@ -29,10 +29,10 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/db/client";
-import { lineups, matchEvents, matches } from "@/db/schema";
+import { lineups, matchEvents, matches, teamMembers } from "@/db/schema";
 import { can, type Actor } from "@/lib/auth/can";
 import { finalizeMatchById } from "./finalize";
-import { matchEventBatchSchema, type MatchEventInput } from "./events";
+import { matchEventBatchSchema, memberIdsNamedBy, type MatchEventInput } from "./events";
 import {
   INGEST_ERRORS,
   batchEffects,
@@ -115,6 +115,9 @@ export async function appendMatchEvents(actor: Actor, raw: unknown): Promise<App
   // Decision 150: the starting composition cannot be annulled — game mode would lose its pitch.
   if (await refusesStartingLineupVoid(matchId, events, stored)) {
     return fail(409, INGEST_ERRORS.startingLineup);
+  }
+  if (await namesAnOutsider(match.teamId, events, stored)) {
+    return fail(400, INGEST_ERRORS.outsider);
   }
 
   await insertNewEvents(matchId, actor.userId, events, stored);
@@ -223,6 +226,9 @@ export async function amendMatchEvents(actor: Actor, raw: unknown): Promise<Appe
   if (await refusesStartingLineupVoid(matchId, events, stored)) {
     return fail(409, INGEST_ERRORS.startingLineup);
   }
+  if (await namesAnOutsider(match.teamId, events, stored)) {
+    return fail(400, INGEST_ERRORS.outsider);
+  }
 
   await insertNewEvents(matchId, actor.userId, events, stored);
   stored = await selectStored(clientEventIds);
@@ -247,6 +253,31 @@ export async function amendMatchEvents(actor: Actor, raw: unknown): Promise<Appe
   revalidatePath("/calendrier");
 
   return respond(matchId, events, stored);
+}
+
+/**
+ * Does any new event in the batch name somebody who was never a member of the match's team?
+ * Decision 234: the payload is `jsonb`, so this is the only thing between a crafted POST and a goal
+ * credited across teams. A member who has since left still counts — old matches name them. Events
+ * already in the log are not re-judged, so a retried batch is answered as it was the first time.
+ */
+async function namesAnOutsider(
+  teamId: string,
+  events: readonly MatchEventInput[],
+  stored: readonly StoredRow[],
+): Promise<boolean> {
+  const known = new Set(stored.map((row) => row.clientEventId));
+  const named = [
+    ...new Set(
+      events.filter((event) => !known.has(event.clientEventId)).flatMap(memberIdsNamedBy),
+    ),
+  ];
+  if (named.length === 0) return false;
+  const found = await db
+    .select({ id: teamMembers.id })
+    .from(teamMembers)
+    .where(and(eq(teamMembers.teamId, teamId), inArray(teamMembers.id, named)));
+  return found.length !== named.length;
 }
 
 /**

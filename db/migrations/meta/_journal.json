@@ -120,6 +120,13 @@
       "when": 1792163720996,
       "tag": "0016_aspiring_glorian",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796046460628,
+      "tag": "0017_loving_longshot",
+      "breakpoints": true
     }
   ]
 }

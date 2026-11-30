@@ -23,6 +23,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
@@ -132,6 +133,11 @@ export const teams = pgTable(
     primaryColor: text().notNull().default("#1f6feb"),
     secondaryColor: text().notNull().default("#ffffff"),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /**
+     * Set by the super admin to take a team out of use without deleting its history (decision 234).
+     * Its members stop seeing it; the super admin still can, and can bring it back.
+     */
+    archivedAt: timestamp({ withTimezone: true }),
   },
   (t) => [unique("teams_slug_unique").on(t.slug)],
 );
@@ -178,6 +184,14 @@ export const teamMembers = pgTable(
   (t) => [
     index("team_members_team_idx").on(t.teamId),
     index("team_members_user_idx").on(t.userId),
+    // One active membership per account and team, and one shirt number per squad (decision 234).
+    // Partial: somebody who left keeps his row and his number, and may come back.
+    uniqueIndex("team_members_active_user_unique")
+      .on(t.teamId, t.userId)
+      .where(sql`${t.leftAt} is null`),
+    uniqueIndex("team_members_active_jersey_unique")
+      .on(t.teamId, t.jerseyNumber)
+      .where(sql`${t.leftAt} is null and ${t.jerseyNumber} is not null`),
     check("team_members_jersey_range", sql`${t.jerseyNumber} is null or ${t.jerseyNumber} between 1 and 99`),
     check(
       "team_members_shirt_name_length",

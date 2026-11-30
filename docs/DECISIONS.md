@@ -9540,3 +9540,29 @@ has left. The super admin is refused nothing. Those accounts are reset from the 
 (the `/admin` slice of the multi-tenancy plan). `can()` stays the gate on « may this person reset passwords in this team »; this is a
 fact about the target, checked in the action, the same split as `wouldLeaveNoCoach`. Nothing here
 rotates or touches the super admin's own password — decision 132 stays closed.
+
+## 234 — The team is the tenant: constraints the database enforces, and an archived state
+
+**2026-11-30.** The owner: « make the app multi tenant. The tenancy should be the team. » The model
+already was (decision 002); this is what an audit found missing before a second team can safely exist.
+
+- **Two partial unique indexes** that `docs/DATA_MODEL.md` claimed and nothing enforced:
+  `team_members_active_user_unique (team_id, user_id) where left_at is null`, and
+  `team_members_active_jersey_unique (team_id, jersey_number) where left_at is null and jersey_number is
+  not null`. Partial, so somebody who left keeps his row and his number and may come back. Production
+  was checked read-only first: no duplicate of either. `joinWithExistingAccount` now relies on the first
+  (`onConflictDoNothing`; a racing second submit gives the invite's use back) instead of check-then-insert.
+- **`teams.archived_at`.** An archived team drops out of its members' memberships in `getActor`, rights
+  included, so they see the join screen; the super admin still opens it. Set and cleared from `/admin`.
+- **Game-mode and amendment payloads are checked against the match's team.** The payload is `jsonb`, so
+  nothing stopped a crafted POST from crediting a goal, a substitution or a composition to a member of
+  another team, and `finalizeMatch` would freeze stats for him. `memberIdsNamedBy` (`lib/match/events.ts`)
+  lists every member an event names; `appendMatchEvents` and `amendMatchEvents` refuse a batch naming
+  anybody who was never a member of that team (400, `INGEST_ERRORS.outsider`). Departed members count,
+  since old matches name them; events already in the log are not re-judged, so a retry answers as before.
+  The reducer is untouched.
+- **The fallback team is deterministic**: memberships ordered by `joined_at`, then id. It was the first
+  row Postgres happened to return.
+- **A super admin can open a team he is not in even when he belongs to others.** The cookie pin only
+  applied to a super admin with no membership at all; one who belonged to a team was always sent back to
+  it. That is the mechanism behind « open any team ».
