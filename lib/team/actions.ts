@@ -24,6 +24,7 @@ import { passwordSchema, type FormState, toFormState } from "@/lib/auth/validati
 import { setActiveTeam } from "@/lib/auth/actions";
 import { CREST_KEEP } from "./crest";
 import { wouldLeaveNoCoach } from "./coaches";
+import { coachPasswordResetRefusalFr } from "./password-reset";
 import { getActiveCoachIds } from "./queries";
 import { INVITE_TTL_DAYS, generateInviteCode } from "./invite-code";
 import {
@@ -360,9 +361,29 @@ export async function resetMemberPassword(
 
   const member = await db.query.teamMembers.findFirst({
     where: and(eq(teamMembers.id, parsed.data.memberId), eq(teamMembers.teamId, parsed.data.teamId)),
-    columns: { userId: true },
+    columns: { userId: true, leftAt: true },
+    with: { user: { columns: { isSuperAdmin: true } } },
   });
   if (!member) return { error: "Ce joueur n’existe pas dans cette équipe." };
+
+  // The password is the account's, not the team's: a coach may only set it for an account that is
+  // nothing but a member of his team (decision 233).
+  const [{ count: otherActiveTeams }] = await db
+    .select({ count: raw<number>`count(*)::int` })
+    .from(teamMembers)
+    .where(
+      and(
+        eq(teamMembers.userId, member.userId),
+        isNull(teamMembers.leftAt),
+        raw`${teamMembers.teamId} <> ${parsed.data.teamId}`,
+      ),
+    );
+  const refusal = coachPasswordResetRefusalFr(actor.isSuperAdmin, {
+    isSuperAdmin: member.user.isSuperAdmin,
+    hasLeft: member.leftAt !== null,
+    otherActiveTeams,
+  });
+  if (refusal) return { error: refusal };
 
   const passwordHash = await hashPassword(parsed.data.password);
 

@@ -7871,3 +7871,17 @@ Gates: typecheck clean, eslint clean on changed files, `npm test` **1752** (+16)
 Files: `components/ui/date-input.tsx`, `components/ui/field.tsx`, `lib/calendar/date-parts.ts` (new),
 `lib/calendar/date-parts.test.ts` (new), `e2e/helpers/app.ts`, `e2e/happy-path.spec.ts`,
 `e2e/offline.spec.ts`, `docs/DECISIONS.md` (231), `docs/ROADMAP.md`, `docs/SESSIONS.md`.
+
+## 2026-11-30 — Multi-tenancy, slice 0: the password reset's scope
+
+Planned multi-tenancy with the owner (team = tenant, coach = team admin, only the super admin creates
+teams, several teams per user stays, a super-admin area with teams, users, archive/delete and « open any
+team »). Slices: S0 this, S1 integrity + migration, S2 `/admin`, S3 CI and scripts scoped to a team, S4
+isolation e2e and docs.
+
+Decision **233**: `resetMemberPassword` refuses a coach for the super admin's account, an account
+active in another team, or a member who has left (`lib/team/password-reset.ts`, 5 tests). Latent — no
+screen calls the action — but it is a registered Server Action.
+
+Files: `lib/team/actions.ts`, `lib/team/password-reset.ts` (new), `lib/team/password-reset.test.ts`
+(new), `docs/DECISIONS.md` (233), `docs/SESSIONS.md`.
