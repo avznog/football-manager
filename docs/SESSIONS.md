@@ -7996,3 +7996,15 @@ it with the demo season. Production was never touched. Re-dump from production (
 is needed again.
 
 The owner set the repository variable `OLD_APP_TEAM_SLUG = les-7-orteils-de-la-main`.
+
+## 2026-11-30 — 1.7.0 shipped; the super admin is Benjamin; nightly backups
+
+- **v1.7.0** tagged on `5c2cca7` and shipped. The first `deploy production` failed on a Vercel « fetch
+  failed » after the upload; `gh run rerun --failed` deployed it. Migration 0017 had already applied.
+- **Production super admin**, at the owner's request: `potter` (Benjamin, bengonzva75@gmail.com) is now
+  the only super admin; `admin` is no longer one (it stays a coach member of the team). One checked
+  transaction on the production endpoint `ep-gentle-cherry`, after a read-only look at both rows.
+  Note for the next session: the repository's `.env` holds a Neon URL for **another** endpoint
+  (`ep-sweet-cake`), not production — identify an endpoint before writing to it.
+- **Backups** (decision 238): lawyer-crm's nightly `pg_dump | age | rclone` to Google Drive, mirrored.
+  Needs the owner's secrets and variables before its first run (`docs/DEPLOY.md` « Backups »).

@@ -9666,3 +9666,27 @@ and checks: B's coach gets the 404 page on all eight screens of A's match (`/`, 
 saisie, notation, recap, modifier, supprimer); B's coach posting an event for it gets 403; A's coach
 posting an event naming B's player for his own match gets 400 with the outsider message, while the
 same event naming his own player gets 200, so the refusal is about the team and not about the request.
+
+## 238 — Production is dumped nightly, encrypted, to Google Drive, the way lawyer-crm does it
+
+**2026-11-30.** The owner: « add a backup of the production DB, the same way we are doing on the
+lawyer-crm ». Its session described the setup (its ADR 0048) and the files were copied and adapted:
+`.github/workflows/backup.yml`, `scripts/backup.sh`, `.github/workflows/backup-restore-test.yml`,
+`scripts/backup-restore-test.sh`, `scripts/compare-schemas.sh`. Setup and restore: `docs/DEPLOY.md`
+« Backups ».
+
+What differs from lawyer-crm, and why:
+
+- **The pooled URL is reused.** The production `DATABASE_URL` secret is the pooled Neon string; the
+  script rewrites `-pooler.` to `.`, which is how Neon names the direct host, because `pg_dump` needs a
+  session rather than a transaction-pooled connection. A `BACKUP_DATABASE_URL` secret overrides it.
+- **Only `sessions` loses its rows.** Password hashes and ratings are kept — a restore without them is
+  not a restore — which is why the dump is encrypted before it leaves the runner.
+- **Thresholds measured here:** an empty migrated database dumps to 58.5 KB and the demo season to
+  78 KB with 20 tables, so the run refuses under 65 000 bytes or 18 tables. Checked by running
+  `scripts/backup.sh` end to end against the local demo database with a local rclone remote and a
+  throwaway age key: dump, encrypt, upload to `daily/`, monthly copy, retention.
+- No RLS, so the owner role needs nothing special. No preview backup: preview is a copy of production.
+
+Neon's point-in-time restore remains the first line of recovery; this is the second, outside Neon.
+The restore test is opt-in (`AGE_RESTORE_TEST_RECIPIENT`), as in lawyer-crm, for the same trade-off.
