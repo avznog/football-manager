@@ -67,6 +67,8 @@ travaillez ».
 4. **Every mutation goes through `can()`** in `lib/auth/can.ts`. No ad-hoc permission checks
    scattered in route handlers or actions.
 5. **A user with no team sees nothing** but the "join a team" screen. Enforced in the layout guard.
+   The one exception is the super admin, who lands on `/admin` (decision 235); every `/admin` page
+   checks `requireSuperAdmin()` itself rather than trusting its layout.
 6. **Event ingestion is idempotent**, keyed on `client_event_id`. Retrying a POST must never
    create a duplicate event.
 

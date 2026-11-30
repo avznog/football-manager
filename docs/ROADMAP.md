@@ -2821,3 +2821,20 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
       keypad, auto-advance, Backspace back, paste of a whole date, and French messages for an
       impossible date or one outside its bounds. Same posted value, so no action or schema changed;
       without JavaScript the native field takes over through a `<noscript>`
+
+## Multi-tenancy: the team is the tenant — 2026-11-30
+
+- [x] **S0 — a coach sets a password only for an account that is only his team's** (decision 233, #281).
+- [x] **S1 — integrity** (decision 234, #282): migration 0017, unique active membership and jersey per
+      team, `teams.archived_at`, game-mode payloads may only name the match's team, deterministic
+      fallback team, a super admin can be pinned to any team.
+- [x] **S2 — `/admin`** (decision 235, #284): teams (list, create without membership → coach code,
+      archive, delete with a counted confirmation, open with the banner) and accounts (list, search,
+      password reset). Team creation left `/rejoindre`.
+- [x] **S3 — scripts and CI per team** (decision 236, #283): `--team`/`TEAM_SLUG` everywhere;
+      `old-app.yml` reads the repository variable `OLD_APP_TEAM_SLUG` (set by the owner, 2026-11-30).
+- [x] **S4 — isolation end to end** (decision 237): two fixture teams; B's coach gets the 404 page on
+      every screen of A's match and a 403 from the event API; A's coach cannot name B's player.
+- [ ] The « Mode administrateur » banner is not shown in game mode (`app/(jeu)` has its own layout).
+- [ ] **Release.** The info-radarlocal jobs run the latest tag's code: until a release carries #283
+      they read every team, so no second team in production before it.

@@ -7978,3 +7978,21 @@ Files: `app/(admin)/layout.tsx`, `app/(admin)/admin/{page.tsx,comptes/page.tsx,e
 `app/(app)/moi/page.tsx`, `app/(auth)/rejoindre/page.tsx`, `app/(auth)/rejoindre/create-team-form.tsx`
 (deleted), `e2e/admin.spec.ts` (new), `e2e/first-run.spec.ts`, `e2e/fixtures/seed.ts`,
 `docs/DECISIONS.md` (235), `docs/SESSIONS.md`.
+
+## 2026-11-30 — Multi-tenancy, slices 2–4 merged
+
+S3 (#283, decision 236) and S2 (#284, decision 235) were built by two agents in parallel worktrees and
+applied onto `main` here. Added before merging S2: `requireSuperAdmin()` in `lib/auth/dal.ts`, called by
+every `/admin` page — the agent's pages trusted the layout alone, and a client-side navigation may fetch
+a page segment without re-rendering its layout.
+
+S4 (decision 237): `e2e/isolation.spec.ts`, `--keep` on the fixture seed. Docs: `CLAUDE.md` invariant 5
+names the super admin's exception, `docs/DEPLOY.md` §5 is the new first run through `/admin`,
+`docs/DATA_MODEL.md` states the tenant rule and the two enforced uniques, ROADMAP section added.
+
+**Mistake to know about:** the main checkout's `.env.local` pointed at a local database named
+`football_prod` — a local copy of production made by an earlier session — and S1's `db:reset` replaced
+it with the demo season. Production was never touched. Re-dump from production (read-only) if that copy
+is needed again.
+
+The owner set the repository variable `OLD_APP_TEAM_SLUG = les-7-orteils-de-la-main`.

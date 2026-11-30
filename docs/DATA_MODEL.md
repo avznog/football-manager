@@ -19,7 +19,13 @@ email; the username *is* the login.
 Deleted on logout. Expired rows are pruned lazily.
 
 ### `teams`
-`id`, `name`, `slug` (unique), `crest_url`, `primary_color`, `secondary_color`, `created_at`.
+`id`, `name`, `slug` (unique), `crest_url`, `primary_color`, `secondary_color`, `created_at`,
+`archived_at` (set by the super admin; an archived team drops out of its members' memberships and
+rights, decision 234).
+
+**The team is the tenant.** Every team-owned row reaches `teams`, every query carries the team in its
+predicate, every mutation goes through `can()` with the team, and game-mode payloads may only name the
+match's own team's members (decision 234). Only the super admin creates, archives or deletes a team.
 Colours are used for kit discs and the team header only — never as the app's accent
 (decision 014).
 
@@ -31,8 +37,9 @@ Colours are used for kit discs and the team header only — never as the app's a
 > a person's goals belong to their membership of a team, not to their account.
 
 Invariants:
-- unique `(team_id, user_id)` where `left_at is null`
-- unique `(team_id, jersey_number)` among active members, when the number is set
+- unique `(team_id, user_id)` where `left_at is null` — `team_members_active_user_unique`
+- unique `(team_id, jersey_number)` among active members, when the number is set —
+  `team_members_active_jersey_unique` (both enforced since migration 0017; before, only documented)
 - `shirt_name` is the flocage — what is printed on the back of the shirt, often a nickname rather
   than a name. Nullable and null for most members. **No maximum length** — the twelve-character cap
   was removed on the owner's instruction (`0008_true_johnny_storm.sql`), because how short a name has

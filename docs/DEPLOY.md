@@ -361,10 +361,13 @@ to be copied from the **Neon** dashboard, not pulled from Vercel.
 ## 5. First run, in the browser
 
 1. Go to `/connexion` and log in with the username and password from step 3.
-2. You have no team, so invariant 5 sends you to `/rejoindre`. Because you are the super admin that
-   screen offers **« Crée ton équipe »** first — name the team and submit; you become its coach and
-   land in the app.
-3. `/equipe` → **« Inviter des joueurs »**: generate a code per player (or one code with several
+2. You have no team, so you land on **`/admin`**, the super admin's area (decision 235; every other
+   account with no team lands on `/rejoindre`, invariant 5). Under « Nouvelle équipe », name the team
+   and submit. You do **not** become a member: the page prints a one-use **coach code**, valid seven
+   days. Send it to whoever runs the team — yourself included, from a second account, if you also
+   coach it — and they join at `/rejoindre` with it. « Ouvrir » on the list enters any team under the
+   « Mode administrateur » banner; « Comptes » lists every account and resets any password.
+3. As the team's coach, `/equipe` → **« Inviter des joueurs »**: generate a code per player (or one code with several
    uses) and send it on WhatsApp. Each player chooses their own password; nobody types anybody
    else's.
 4. `/equipe` → **« Réglages de l'équipe »**: the club's two colours. They are not decoration — the

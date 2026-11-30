@@ -73,7 +73,8 @@ const PLAYERS: readonly { key: FixturePlayerKey; displayName: string; jerseyNumb
 ];
 
 async function main(): Promise<void> {
-  await pruneOldFixtures();
+  // `--keep`: a second team for the same spec (`isolation.spec.ts`), so the first must survive.
+  if (!process.argv.includes("--keep")) await pruneOldFixtures();
   await ensureReferenceData();
   const fixture = await createTeam(RUN_ID);
   await write(`${JSON.stringify(fixture)}\n`);
