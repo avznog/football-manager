@@ -2,10 +2,14 @@
  * Puts the season's remaining fixtures in the calendar, read from the FSGT's own one.
  *
  * ```bash
- *   DATABASE_URL='…' npx tsx --conditions=react-server scripts/import-fixtures.mts
- *   DATABASE_URL='…' npx tsx --conditions=react-server scripts/import-fixtures.mts --commit
- *   DATABASE_URL='…' npx tsx --conditions=react-server scripts/import-fixtures.mts --commit --production
+ *   DATABASE_URL='…' npx tsx --conditions=react-server scripts/import-fixtures.mts --team les-7-orteils-de-la-main
+ *   … --commit
+ *   … --commit --production
  * ```
+ *
+ * `--team <slug>` (or `TEAM_SLUG`) is **required** and names the team the fixtures are for (decision
+ * 236). It replaced a refusal of any database holding more than one team: the FSGT calendar is one
+ * team's, and which one is a fact the operator states rather than one the script infers.
  *
  * ## Why this exists
  *
@@ -59,6 +63,8 @@ import { readFileSync } from "node:fs";
 
 import postgres from "postgres";
 
+import { teamOrRefuse, teamSlugOrRefuse } from "../lib/scripts/team-arg";
+
 const PREVIEW_HOST = "ep-raspy-fire-zam9gi7k";
 const PRODUCTION_HOST = "ep-gentle-cherry";
 const INPUT = "backlogs/fsgt-championnat-2026-27.json";
@@ -82,6 +88,8 @@ function refuse(message: string): never {
   console.error(`ABANDON : ${message}`);
   process.exit(1);
 }
+
+const teamSlug = teamSlugOrRefuse(refuse);
 
 const url = process.env.DATABASE_URL;
 if (!url) refuse("DATABASE_URL n'est pas défini.");
@@ -113,11 +121,10 @@ const sql = postgres(url!, { max: 1 });
 
 console.log(`matchs     ${redact(url!)}${isProductionUrl ? "   *** PRODUCTION ***" : ""}`);
 console.log(`matchs     ${commit ? "ÉCRITURE (--commit)" : "simulation — rien ne sera écrit"}`);
-console.log(`matchs     ${fixtures.length} matchs lus dans ${INPUT}\n`);
+console.log(`matchs     ${fixtures.length} matchs lus dans ${INPUT}`);
 
-const teams = (await sql`select id, name from teams`) as unknown as { id: string; name: string }[];
-if (teams.length !== 1) refuse(`${teams.length} équipes en base : ce script en attend une seule.`);
-const team = teams[0]!;
+const team = await teamOrRefuse(sql, teamSlug, refuse);
+console.log(`matchs     équipe ${team.name} (${team.slug})\n`);
 
 const competitions = (await sql`
   select id, label_fr as "labelFr" from competitions

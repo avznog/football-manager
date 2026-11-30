@@ -5,8 +5,8 @@
  *
  * ```bash
  * DATABASE_URL='postgresql://football:…@localhost:5432/football_prod' \
- *   npx tsx --conditions=react-server scripts/import-radarlocal.mts            # dry run
- * DATABASE_URL='…' npx tsx --conditions=react-server scripts/import-radarlocal.mts --commit
+ *   npx tsx --conditions=react-server scripts/import-radarlocal.mts --team les-7-orteils-de-la-main   # dry run
+ * DATABASE_URL='…' npx tsx --conditions=react-server scripts/import-radarlocal.mts --team … --commit
  * ```
  *
  * `--conditions=react-server` is not optional: `db/client.ts` and the whole `lib/match` tree are
@@ -130,6 +130,11 @@
  *
  * ## Safety
  *
+ * **`--team <slug>` (or `TEAM_SLUG`) is required** (decision 236), and the two target matches must
+ * belong to that team: they are looked up by id *within* it, so an id that names another team's match
+ * is « not found » rather than written. Members and the coach (`potter`) are resolved in that team
+ * only. In practice the team is `les-7-orteils-de-la-main`, the one the old app belongs to.
+ *
  * It refuses any `DATABASE_URL` that is not on `localhost`/`127.0.0.1` unless `--allow-remote` is
  * passed, and it prints the database it is about to touch (password redacted) before doing anything.
  * Production is a deliberate act, never a default.
@@ -145,7 +150,7 @@ import { resolve } from "node:path";
 
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
-// `rawSql` is the postgres.js tag, imported only to close the pool at the end; `sql` above is
+// `rawSql` is the postgres.js tag, imported to resolve `--team` and close the pool; `sql` above is
 // Drizzle's expression builder, and the two must not share a name.
 import { db, sql as rawSql } from "../db/client";
 import {
@@ -163,6 +168,7 @@ import {
 } from "../db/schema";
 import type { Actor } from "../lib/auth/can";
 import { amendMatchEvents } from "../lib/match/append";
+import { teamOrRefuse, teamSlugOrRefuse } from "../lib/scripts/team-arg";
 import { finalizeMatchById } from "../lib/match/finalize";
 import type { SlotInfo } from "../lib/match/lineup";
 import { reduceMatch } from "../lib/match/reducer";
@@ -1245,6 +1251,7 @@ async function reportStats(
 async function main(): Promise<void> {
   const commit = process.argv.includes("--commit");
   const allowRemote = process.argv.includes("--allow-remote");
+  const teamSlug = teamSlugOrRefuse(fail);
 
   const url = process.env.DATABASE_URL;
   if (!url) fail("DATABASE_URL n'est pas défini.");
@@ -1259,6 +1266,8 @@ async function main(): Promise<void> {
   console.log("## Import RadarLocal");
   console.log(`base      ${redact(url)}`);
   console.log(`mode      ${commit ? "ÉCRITURE (--commit)" : "simulation (ajoute --commit pour écrire)"}`);
+  const team = await teamOrRefuse(rawSql, teamSlug, fail);
+  console.log(`équipe    ${team.name} (${team.slug})`);
 
   /* ---- the export ------------------------------------------------------- */
 
@@ -1284,15 +1293,19 @@ async function main(): Promise<void> {
       entryMode: matches.entryMode,
     })
     .from(matches)
-    .where(inArray(matches.id, MATCH_MAP.map((pair) => pair.targetId)));
+    .where(
+      and(
+        inArray(matches.id, MATCH_MAP.map((pair) => pair.targetId)),
+        eq(matches.teamId, team.id),
+      ),
+    );
 
   check(
     targetRows.length === MATCH_MAP.length,
-    `${targetRows.length} des ${MATCH_MAP.length} matchs cibles existent. Aucun n'est créé ici.`,
+    `${targetRows.length} des ${MATCH_MAP.length} matchs cibles existent dans ${team.name}. ` +
+      "Aucun n'est créé ici.",
   );
-  const teamIds = new Set(targetRows.map((row) => row.teamId));
-  check(teamIds.size === 1, "Les deux matchs cibles n'appartiennent pas à la même équipe.");
-  const teamId = [...teamIds][0];
+  const teamId = team.id;
 
   /* ---- the actor and the two name mappings ------------------------------ */
 

@@ -3,9 +3,14 @@
  *
  * ```bash
  *   SUPABASE_SERVICE_ROLE_KEY='eyJ…' DATABASE_URL='…' \
- *     npx tsx --conditions=react-server scripts/push-ratings-to-old-app.mts
+ *     npx tsx --conditions=react-server scripts/push-ratings-to-old-app.mts --team les-7-orteils-de-la-main
  *   … --commit                 # actually write
  * ```
+ *
+ * `--team <slug>`, or `TEAM_SLUG` in the environment, is **required** (decision 236): that Supabase
+ * project is one team's, so only that team's notes are read here and copied there. Without it every
+ * team's notes in this database were candidates, matched to the old app's matches by day and opponent.
+ * In CI it comes from the repository variable `OLD_APP_TEAM_SLUG`.
  *
  * ## Why this exists
  *
@@ -62,6 +67,7 @@ import {
   type RatingEligibilityContext,
 } from "../lib/rating/eligibility.js";
 import type { SquadEntry } from "../lib/rating/progress.js";
+import { teamOrRefuse, teamSlugOrRefuse } from "../lib/scripts/team-arg.js";
 import { OLD_TO_TARGET_DISPLAY_NAME } from "./radarlocal-names.mjs";
 
 const PROJECT_REF = "foqqovzyvstancdtxnyn";
@@ -81,6 +87,8 @@ function refuse(message: string): never {
   console.error(`ABANDON : ${message}`);
   process.exit(1);
 }
+
+const teamSlug = teamSlugOrRefuse(refuse);
 
 const url = process.env.DATABASE_URL;
 if (!url) refuse("DATABASE_URL n'est pas défini.");
@@ -136,7 +144,9 @@ const parisDay = (iso: string): string => {
 
 const sql = postgres(url!, { max: 1 });
 console.log(`notes      ${redact(url!)}`);
-console.log(`notes      ${commit ? "ÉCRITURE (--commit)" : "simulation — rien ne sera écrit"}\n`);
+console.log(`notes      ${commit ? "ÉCRITURE (--commit)" : "simulation — rien ne sera écrit"}`);
+const team = await teamOrRefuse(sql, teamSlug, refuse);
+console.log(`notes      équipe ${team.name} (${team.slug})\n`);
 
 type OurNote = {
   id: string;
@@ -161,6 +171,7 @@ const allNotes = (await sql`
   left join users ur on ur.id = tr.user_id
   join team_members td on td.id = r.rated_member_id
   left join users ud on ud.id = td.user_id
+  where m.team_id = ${team.id}
   order by m.kickoff_at
 `) as unknown as (OurNote & { raterMemberId: string; ratedMemberId: string })[];
 

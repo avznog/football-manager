@@ -6,8 +6,8 @@
  *
  * ```bash
  * DATABASE_URL='postgresql://…@ep-raspy-fire-zam9gi7k.c-2.eu-west-2.aws.neon.tech/neondb?sslmode=require' \
- *   npx tsx --conditions=react-server scripts/import-ratings.mts            # dry run
- * DATABASE_URL='…' npx tsx --conditions=react-server scripts/import-ratings.mts --commit
+ *   npx tsx --conditions=react-server scripts/import-ratings.mts --team les-7-orteils-de-la-main   # dry run
+ * DATABASE_URL='…' npx tsx --conditions=react-server scripts/import-ratings.mts --team … --commit
  * ```
  *
  * `--conditions=react-server` is not optional: `db/client.ts` is `import "server-only"`, whose
@@ -100,7 +100,9 @@
  *  - refuses any host that is neither the preview endpoint nor a localhost one;
  *  - refuses a `-pooler` host (`COORDINATION.md`: a pooled connection can carry an empty
  *    `search_path` left by a `pg_restore`, and the whole app then 500s);
- *  - **dry run by default**; `--commit` writes. The database is printed, password redacted, first.
+ *  - **dry run by default**; `--commit` writes. The database is printed, password redacted, first;
+ *  - **requires `--team <slug>` (or `TEAM_SLUG`)**, and finds the three matches and resolves every name
+ *    within that team only (decision 236): a namesake in another team is not a second candidate.
  */
 
 // Must come first: nothing below may read `process.env` before `.env.local` is loaded. `dotenv` does
@@ -114,12 +116,13 @@ import { resolve } from "node:path";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
-// `rawSql` is the postgres.js tag, imported only to close the pool at the end; `sql` above is
+// `rawSql` is the postgres.js tag, imported to resolve `--team` and close the pool; `sql` above is
 // Drizzle's expression builder, and the two must not share a name.
 import { db, sql as rawSql } from "../db/client";
 import { matchPlayerStats, matchSquad, matches, ratings, teamMembers, users } from "../db/schema";
 import { dayKey } from "../lib/calendar/time";
 import { MIN_NOTES_FOR_MEAN } from "../lib/rating/aggregate";
+import { teamOrRefuse, teamSlugOrRefuse } from "../lib/scripts/team-arg";
 import { eligibleRaterIds, type SquadEntry } from "../lib/rating/progress";
 import { OLD_TO_TARGET_DISPLAY_NAME } from "./radarlocal-names.mjs";
 
@@ -428,6 +431,7 @@ type MatchPlan = {
 
 async function main(): Promise<void> {
   const commit = process.argv.includes("--commit");
+  const teamSlug = teamSlugOrRefuse(fail);
 
   /* ---- the guard, before anything is read ------------------------------- */
 
@@ -461,6 +465,8 @@ async function main(): Promise<void> {
   console.log(
     `mode      ${commit ? "ÉCRITURE (--commit)" : "simulation (ajoute --commit pour écrire)"}`,
   );
+  const team = await teamOrRefuse(rawSql, teamSlug, fail);
+  console.log(`équipe    ${team.name} (${team.slug})`);
 
   /* ---- the export ------------------------------------------------------- */
 
@@ -544,6 +550,7 @@ async function main(): Promise<void> {
     })
     .from(teamMembers)
     .innerJoin(users, eq(users.id, teamMembers.userId))
+    .where(eq(teamMembers.teamId, team.id))
     .orderBy(asc(users.displayName));
 
   const sourceNames = [...new Set([...source.map((n) => n.rater), ...source.map((n) => n.rated)])].sort();
@@ -597,6 +604,7 @@ async function main(): Promise<void> {
       publishedAt: matches.ratingsPublishedAt,
     })
     .from(matches)
+    .where(eq(matches.teamId, team.id))
     .orderBy(asc(matches.kickoffAt));
 
   const plans: MatchPlan[] = [];

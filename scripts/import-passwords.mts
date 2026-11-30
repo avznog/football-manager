@@ -2,7 +2,7 @@
  * Gives each player the password he already knows, from the team's previous app.
  *
  * ```bash
- *   DATABASE_URL='…' npx tsx --conditions=react-server scripts/import-passwords.mts
+ *   DATABASE_URL='…' npx tsx --conditions=react-server scripts/import-passwords.mts --team les-7-orteils-de-la-main
  *   … --commit                                  # write to the preview or a local database
  *   … --commit --production --only raphael      # write to production, one named account
  * ```
@@ -33,7 +33,10 @@
  * for whoever reads it.
  *
  * Names are mapped through `scripts/radarlocal-names.mts`, the one table both other importers use.
- * An unmapped or ambiguous name aborts; it never guesses which teammate a hash belongs to.
+ * An unmapped or ambiguous name aborts; it never guesses which teammate a hash belongs to. **Names
+ * are matched only among the active members of one team**, given by `--team <slug>` or `TEAM_SLUG`,
+ * which is required (decision 236): the export is one team's, and a namesake in another team of the
+ * same database must never be handed this team's teammate's password.
  *
  * ## Safety
  *
@@ -58,6 +61,7 @@ import { readFileSync } from "node:fs";
 
 import postgres from "postgres";
 
+import { teamOrRefuse, teamSlugOrRefuse } from "../lib/scripts/team-arg";
 import { OLD_TO_TARGET_DISPLAY_NAME } from "./radarlocal-names.mjs";
 
 const PREVIEW_HOST = "ep-raspy-fire-zam9gi7k";
@@ -94,6 +98,7 @@ function refuse(message: string): never {
 }
 
 if (only !== null && only.size === 0) refuse("`--only` attend au moins un nom d'utilisateur.");
+const teamSlug = teamSlugOrRefuse(refuse);
 
 const url = process.env.DATABASE_URL;
 if (!url) refuse("DATABASE_URL n'est pas défini.");
@@ -137,16 +142,21 @@ if (bad.length > 0) {
 }
 
 const sql = postgres(url!, { max: 1 });
+const team = await teamOrRefuse(sql, teamSlug, refuse);
 
 console.log(`motsdepasse  ${redact(url!)}${isProductionUrl ? "   *** PRODUCTION ***" : ""}`);
 console.log(`motsdepasse  ${commit ? "ÉCRITURE (--commit)" : "simulation — rien ne sera écrit"}`);
+console.log(`motsdepasse  équipe ${team.name} (${team.slug})`);
 console.log(`motsdepasse  ${input!.length} empreintes lues dans ${INPUT}`);
 console.log(`motsdepasse  ${only === null ? "aucun filtre --only" : `--only ${[...only].join(", ")}`}\n`);
 
 const members = (await sql`
   select u.id, u.username, u.display_name as "displayName", u.password_hash as "hash"
   from users u
-  join team_members tm on tm.user_id = u.id and tm.left_at is null
+  where exists (
+    select 1 from team_members tm
+    where tm.user_id = u.id and tm.team_id = ${team.id} and tm.left_at is null
+  )
 `) as unknown as { id: string; username: string; displayName: string; hash: string }[];
 
 const norm = (s: string) =>
@@ -176,7 +186,7 @@ if (mappingByNormalisedKey.size !== Object.keys(OLD_TO_TARGET_DISPLAY_NAME).leng
   refuse("Deux clés du tableau de noms se confondent une fois les accents retirés.");
 }
 
-type Plan = { username: string; displayName: string; oldName: string; hash: string; was: string };
+type Plan = { id: string; username: string; displayName: string; oldName: string; hash: string; was: string };
 const plan: Plan[] = [];
 const skipped: string[] = [];
 const unmapped: string[] = [];
@@ -190,7 +200,7 @@ for (const row of input!) {
   const target = mappingByNormalisedKey.get(norm(oldName)) ?? oldName;
   const found = byName.get(norm(target)) ?? [];
   if (found.length === 0) {
-    unmapped.push(`${oldName} → « ${target} » : aucun membre actif de ce nom`);
+    unmapped.push(`${oldName} → « ${target} » : aucun membre actif de ${team.name} de ce nom`);
     continue;
   }
   if (found.length > 1) {
@@ -206,6 +216,7 @@ for (const row of input!) {
     continue;
   }
   plan.push({
+    id: member.id,
     username: member.username,
     displayName: member.displayName,
     oldName,
@@ -238,7 +249,7 @@ for (const p of plan) {
 }
 console.log(
   `\nmotsdepasse  ${plan.length} à écrire, dont ${already} déjà identiques · ` +
-    `${members.length} membres actifs en base`,
+    `${members.length} membres actifs dans ${team.name}`,
 );
 
 // The app must understand bcrypt before these are written, or fifteen people lose their access.
@@ -260,7 +271,7 @@ if (!commit) {
 
 await sql.begin(async (tx) => {
   for (const p of plan) {
-    await tx`update users set password_hash = ${p.hash} where username = ${p.username}`;
+    await tx`update users set password_hash = ${p.hash} where id = ${p.id}`;
   }
 });
 

@@ -9566,3 +9566,48 @@ already was (decision 002); this is what an audit found missing before a second 
 - **A super admin can open a team he is not in even when he belongs to others.** The cookie pin only
   applied to a super admin with no membership at all; one who belonged to a team was always sent back to
   it. That is the mechanism behind « open any team ».
+
+## 236 — Every script that touches a team's data, and the `info-radarlocal` jobs, name one team
+
+**2026-11-30.** Slice S3 of the multi-tenancy plan. Production may soon hold more than one team, and
+the scripts in `scripts/` were written when it held one. `push-match-to-old-app.mts` picked « the
+latest finished match » across **every** team and then mapped its players onto `info-radarlocal`'s
+profiles by display name — so the day a second team played after Les 7 Orteils, the CI job would have
+pushed that team's match into this team's old app, under this team's players' first names, and the
+dry run would have looked like an ordinary Sunday. The others had smaller versions of the same hole:
+`import-ratings-from-old-app` found a match by day and opponent among every team's, and resolved names
+among every member; `import-emails` and `import-passwords` matched a name against every account, so a
+« Karim » in another team was either a second candidate (an abort) or, worse, the only one;
+`import-fixtures` refused outright when the database held two teams; `audit-screens` walked « the team
+with the most members ».
+
+**The rule.** Every script that reads or writes a team's data takes the team by slug — `--team <slug>`,
+or `TEAM_SLUG` in the environment — and refuses with « ABANDON » when it is missing, empty, names no
+team, or when the flag and the variable disagree. Every read and write is then scoped by that team's
+id, and name matching happens only among its members. The parsing is `teamSlugFrom` in
+`lib/scripts/team-arg.ts`, pure and tested; `teamOrRefuse` there resolves the slug with the script's
+own `postgres` client and refuses without listing the other slugs, since these scripts run in the logs
+of a public repository.
+
+- **The three `info-radarlocal` scripts** (`push-match`, `push-ratings`, `import-ratings-from-old-app`)
+  require it: that Supabase project (`foqqovzyvstancdtxnyn`) is one team's. In `old-app.yml` it comes
+  from the GitHub repository **variable** `OLD_APP_TEAM_SLUG` (production: `les-7-orteils-de-la-main`)
+  — a variable and not a secret, because a slug is no credential — passed as `TEAM_SLUG` to every step
+  that runs a script, and both jobs refuse to start when it is empty. The team is resolved **before**
+  the old app is read, so a wrong slug costs no call to Supabase.
+- **`import-fixtures`, `import-emails`, `import-passwords`, `import-ratings`, `import-radarlocal`,
+  `rebuild-matches`, `assign-positions-from-play`** require it with no default: each of them is about
+  one real team, and which one is the operator's statement rather than the script's guess.
+  `import-emails` still checks that an address is not already another account's across **all**
+  accounts, because `users_email_unique` does.
+- **`audit-screens`** defaults to `as-dimanche`, the demo team of `db/seed.ts`, which is what
+  `npm run db:reset` leaves to walk; `--team` walks another.
+- **`db:refreeze` takes no team, on purpose.** It writes no fact: it replays each finished match through
+  `finalizeMatchById` under the match's own `team_id`, and a migration that reshapes the cache has to
+  backfill every team. `ci.yml`, `release.yml` and `checks.yml` run only that and `db:migrate`, which
+  are schema-wide, so they needed no change.
+
+**Not covered by this, and worth knowing.** `old-app.yml` runs the scripts **at the latest release tag**
+(decision 220). Until a release containing this decision is cut, the scripts it runs ignore
+`TEAM_SLUG` and read every team — which is the same thing only while production holds one team. Create
+a second team in production only after that release, or run the jobs at `main`.

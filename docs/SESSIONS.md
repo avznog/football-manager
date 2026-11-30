@@ -7900,3 +7900,41 @@ test:e2e` 11 passed (3.4 min).
 Files: `db/schema.ts`, `db/migrations/0017_loving_longshot.sql` + meta, `lib/auth/actions.ts`,
 `lib/auth/dal.ts`, `lib/match/append.ts`, `lib/match/events.ts` (+ test), `lib/match/ingest.ts`,
 `docs/DECISIONS.md` (234), `docs/SESSIONS.md`.
+
+## 2026-11-30 — Multi-tenancy, slice 3: scripts and CI scoped to one team
+
+Decision **236**. Every script in `scripts/` that reads or writes a team's data now names its team:
+`--team <slug>` or `TEAM_SLUG`, refused with « ABANDON » when missing, unknown, or contradicted by the
+other spelling. The parsing is `teamSlugFrom` in `lib/scripts/team-arg.ts` (under `lib/` so vitest
+collects `team-arg.test.ts`, 6 tests); `teamOrRefuse` resolves the slug with the script's own client.
+`push-match-to-old-app` picked the latest finished match of **any** team — the bug that made this slice
+worth doing — and now picks that team's; its squad, members, and every query of `push-ratings` and
+`import-ratings-from-old-app` are scoped the same way. `import-fixtures` takes `--team` instead of
+refusing a second team; `import-emails` and `import-passwords` match names only among the team's
+members; `import-ratings`, `import-radarlocal`, `rebuild-matches` and `assign-positions-from-play` find
+their matches and members within it; `audit-screens` defaults to the demo `as-dimanche`.
+`refreeze-stats` stays every-team on purpose, and says why in its header.
+
+`old-app.yml` passes `TEAM_SLUG: ${{ vars.OLD_APP_TEAM_SLUG }}` to every step that runs a script, and
+both jobs' first check fails with « Set the repository variable OLD_APP_TEAM_SLUG… » when it is empty.
+**The owner has to create that variable** (`les-7-orteils-de-la-main`) before the next dispatch.
+`ci.yml`, `release.yml`, `checks.yml`: checked, nothing team-unscoped beyond `db:migrate` and
+`db:refreeze`, which are schema-wide by nature — no change.
+
+Verified on a throwaway local database (`football_s3`: migrate, seed, plus a second team « Équipe B »
+with namesakes « Karim » and « Hugo » and a finished match two hours ago, later than every demo match),
+with `fetch` replaced by a stub so nothing reached Supabase and no key was used: unscoped, the latest
+finished match is B's; `push-match --team as-dimanche` picks « CS Morvan », `TEAM_SLUG=equipe-b` picks
+« Rival de B »; `push-ratings` lists only the team's matches; `import-ratings-from-old-app` resolves a B
+note onto B's match for `equipe-b` and leaves it unresolved for `as-dimanche`, and an unknown slug
+aborts before any call to the old app; `import-emails` gives « Karim »'s address to `karim-b` in B and
+to `karim` in the demo team, where before it would have aborted on two candidates. Not run:
+`audit-screens` (needs a dev server and a browser), and the bodies of `import-passwords`,
+`import-radarlocal`, `rebuild-matches`, `import-ratings`, whose inputs are outside the repository or are
+the real season's matches; for those, team resolution and its refusals were run. `actionlint` is not
+installed; the workflow was parsed with PyYAML and every script step checked to carry `TEAM_SLUG`.
+
+Gates: typecheck clean, lint clean, `npm test` **1763**.
+
+Files: `lib/scripts/team-arg.ts` (new), `lib/scripts/team-arg.test.ts` (new), the twelve scripts above (`refreeze-stats` for its header only),
+`.github/workflows/old-app.yml`, `docs/DEPLOY.md`, `docs/DECISIONS.md` (236), `docs/SESSIONS.md`.

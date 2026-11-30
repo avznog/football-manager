@@ -3,7 +3,7 @@
  *
  * ```bash
  *   SUPABASE_ACCESS_TOKEN='sbp_…' DATABASE_URL='…' \
- *     npx tsx --conditions=react-server scripts/import-emails.mts
+ *     npx tsx --conditions=react-server scripts/import-emails.mts --team les-7-orteils-de-la-main
  *   … --commit                 # write to the preview or a local database
  *   … --commit --production    # write to production, which must be spelled out
  * ```
@@ -36,6 +36,11 @@
  *
  * « Alexis CHARRIER » maps to nobody and is reported as such rather than forced.
  *
+ * **Names are matched only among the members of one team**, given by `--team <slug>` or `TEAM_SLUG`,
+ * which is required (decision 236). The old app is one team's, and a « Pierre » in another team of the
+ * same database must never be handed this team's Pierre's address. The check that an address is not
+ * already somebody else's still looks at every account, because the unique index does.
+ *
  * ## Idempotency and what it refuses to overwrite
  *
  * Convergent: it sets each address to what the old app says, so a second run writes nothing. It
@@ -55,6 +60,7 @@ import "../db/load-env";
 
 import postgres from "postgres";
 
+import { teamOrRefuse, teamSlugOrRefuse } from "../lib/scripts/team-arg";
 import { OLD_TO_TARGET_DISPLAY_NAME } from "./radarlocal-names.mjs";
 
 const PROJECT_REF = "foqqovzyvstancdtxnyn";
@@ -81,6 +87,8 @@ function refuse(message: string): never {
   process.exit(1);
 }
 
+const teamSlug = teamSlugOrRefuse(refuse);
+
 const url = process.env.DATABASE_URL;
 if (!url) refuse("DATABASE_URL n'est pas défini.");
 const token = process.env.SUPABASE_ACCESS_TOKEN;
@@ -99,6 +107,10 @@ const isLocal = url!.includes("localhost") || url!.includes("127.0.0.1");
 if (!isProductionUrl && !isLocal && !url!.includes(PREVIEW_HOST)) {
   refuse(`Cette base n'est ni la production, ni la préproduction, ni locale (${redact(url!)}).`);
 }
+
+// Before the old app is read: a slug that names no team here is refused without a call to Supabase.
+const sql = postgres(url!, { max: 1 });
+const team = await teamOrRefuse(sql, teamSlug, refuse);
 
 /* -------------------------------------------------------------------------- */
 /* The old app                                                                */
@@ -119,10 +131,9 @@ if (!response.ok || !Array.isArray(body)) {
 }
 const oldAccounts = body as { name: string; email: string }[];
 
-const sql = postgres(url!, { max: 1 });
-
 console.log(`adresses   ${redact(url!)}${isProductionUrl ? "   *** PRODUCTION ***" : ""}`);
 console.log(`adresses   ${commit ? "ÉCRITURE (--commit)" : "simulation — rien ne sera écrit"}`);
+console.log(`adresses   équipe ${team.name} (${team.slug})`);
 console.log(`adresses   ${oldAccounts.length} comptes lus dans l'ancienne application\n`);
 
 /* -------------------------------------------------------------------------- */
@@ -137,9 +148,17 @@ const norm = (value: string) =>
     .toLowerCase()
     .replace(/\s+/g, " ");
 
-const users = (await sql`
+type UserRow = { id: string; username: string; displayName: string; email: string | null };
+/** Every account, for the one check that is global: an address belongs to one account at most. */
+const allUsers = (await sql`
   select id, username, display_name as "displayName", lower(email) as email from users
-`) as unknown as { id: string; username: string; displayName: string; email: string | null }[];
+`) as unknown as UserRow[];
+/** The accounts a name may resolve to: this team's members, past or present (decision 236). */
+const users = (await sql`
+  select u.id, u.username, u.display_name as "displayName", lower(u.email) as email
+  from users u
+  where exists (select 1 from team_members tm where tm.user_id = u.id and tm.team_id = ${team.id})
+`) as unknown as UserRow[];
 const byName = new Map<string, typeof users>();
 for (const user of users) {
   const key = norm(user.displayName);
@@ -163,7 +182,7 @@ for (const account of oldAccounts) {
   }
   const found = byName.get(norm(target)) ?? [];
   if (found.length === 0) {
-    unmapped.push(`${account.name} → « ${target} » : aucun utilisateur de ce nom`);
+    unmapped.push(`${account.name} → « ${target} » : aucun membre de ${team.name} de ce nom`);
     continue;
   }
   if (found.length > 1) {
@@ -172,7 +191,7 @@ for (const account of oldAccounts) {
   const user = found[0]!;
   // Never move an address off one account onto another: the unique index would reject it, and a
   // crash is a worse way to learn that the name table is wrong.
-  const owner = users.find((u) => u.email === account.email && u.id !== user.id);
+  const owner = allUsers.find((u) => u.email === account.email && u.id !== user.id);
   if (owner) {
     refuse(
       `${mask(account.email)} appartient déjà à « ${owner.username} » et l'ancienne application ` +
@@ -229,14 +248,17 @@ await sql.begin(async (tx) => {
 });
 
 const after = (await sql`
-  select username, lower(email) as email from users where email is not null order by username
+  select u.username, lower(u.email) as email from users u
+  where u.email is not null
+    and exists (select 1 from team_members tm where tm.user_id = u.id and tm.team_id = ${team.id})
+  order by u.username
 `) as unknown as { username: string; email: string }[];
 const duplicates = (await sql`
   select count(*)::int as n from (select email from users where email is not null group by email having count(*) > 1) z
 `) as unknown as { n: number }[];
 if ((duplicates[0]?.n ?? 0) > 0) refuse(`${duplicates[0]!.n} adresse(s) sont partagées par deux comptes.`);
 
-console.log(`\nadresses   écrit : ${toWrite.length}. ${after.length} comptes ont une adresse :`);
+console.log(`\nadresses   écrit : ${toWrite.length}. ${after.length} comptes de ${team.name} ont une adresse :`);
 for (const row of after) console.log(`  ${row.username.padEnd(12)} ${mask(row.email)}`);
 console.log("adresses   aucune adresse partagée, vérifié après écriture.");
 

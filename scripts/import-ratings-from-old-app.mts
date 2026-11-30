@@ -3,7 +3,7 @@
  *
  * ```bash
  *   SUPABASE_ACCESS_TOKEN='sbp_…' DATABASE_URL='…' \
- *     npx tsx --conditions=react-server scripts/import-ratings-from-old-app.mts
+ *     npx tsx --conditions=react-server scripts/import-ratings-from-old-app.mts --team les-7-orteils-de-la-main
  *   … --commit                 # write to the preview or a local database
  *   … --commit --production    # write to production, which must be spelled out
  * ```
@@ -11,6 +11,12 @@
  * `--conditions=react-server` is not optional: `lib/rating/progress.ts` sits behind modules marked
  * `import "server-only"`, whose `default` export throws otherwise. `.mts` because tsx's CJS output
  * has no top-level `await`.
+ *
+ * `--team <slug>`, or `TEAM_SLUG` in the environment, is **required** (decision 236). The old app is
+ * one team's, so its notes may only land on **that team's** matches, and its names resolve only among
+ * **that team's** members: without it a match was found by day and opponent among every team's, and a
+ * « Léo » could have resolved to a member of another team. In CI it comes from the repository
+ * variable `OLD_APP_TEAM_SLUG`.
  *
  * ## Why this exists, and why it is not `scripts/import-ratings.mts`
  *
@@ -86,6 +92,7 @@ import "../db/load-env";
 import postgres from "postgres";
 
 import { eligibleRaterIds, type SquadEntry } from "../lib/rating/progress";
+import { teamOrRefuse, teamSlugOrRefuse } from "../lib/scripts/team-arg";
 import { OLD_TO_TARGET_DISPLAY_NAME } from "./radarlocal-names.mjs";
 
 const PROJECT_REF = "foqqovzyvstancdtxnyn";
@@ -102,6 +109,8 @@ function refuse(message: string): never {
   console.error(`ABANDON : ${message}`);
   process.exit(1);
 }
+
+const teamSlug = teamSlugOrRefuse(refuse);
 
 const url = process.env.DATABASE_URL;
 if (!url) refuse("DATABASE_URL n'est pas défini.");
@@ -145,6 +154,10 @@ if (!isProductionUrl && !isLocal && !url!.includes(PREVIEW_HOST)) {
   refuse(`Cette base n'est ni la production, ni la préproduction, ni locale (${redact(url!)}).`);
 }
 
+// Before the old app is read: a slug that names no team here is refused without a call to Supabase.
+const sql = postgres(url!, { max: 1 });
+const team = await teamOrRefuse(sql, teamSlug, refuse);
+
 /* -------------------------------------------------------------------------- */
 /* The old app                                                                */
 /* -------------------------------------------------------------------------- */
@@ -187,10 +200,9 @@ const notes = await query<OldNote>(`
   order by m.match_date, pr.full_name, pd.full_name
 `);
 
-const sql = postgres(url!, { max: 1 });
-
 console.log(`notes      ${redact(url!)}${isProductionUrl ? "   *** PRODUCTION ***" : ""}`);
 console.log(`notes      ${commit ? "ÉCRITURE (--commit)" : "simulation — rien ne sera écrit"}`);
+console.log(`notes      équipe ${team.name} (${team.slug})`);
 console.log(`notes      ${notes.length} notes lues dans l'ancienne application\n`);
 
 /* -------------------------------------------------------------------------- */
@@ -208,7 +220,7 @@ const norm = (value: string) =>
 const members = (await sql`
   select tm.id, u.display_name as "displayName"
   from team_members tm join users u on u.id = tm.user_id
-  where tm.left_at is null
+  where tm.team_id = ${team.id} and tm.left_at is null
 `) as unknown as { id: string; displayName: string }[];
 const memberByName = new Map(members.map((m) => [norm(m.displayName), m.id]));
 
@@ -222,7 +234,7 @@ function memberIdFor(oldName: string): string {
   const target = EXPORT_ALIASES[key] ?? tableByNormalisedKey.get(key) ?? oldName;
   if (target === null) refuse(`« ${oldName} » est explicitement associé à personne.`);
   const id = memberByName.get(norm(target));
-  if (!id) refuse(`« ${oldName} » → « ${target} » : aucun membre actif de ce nom dans cette base.`);
+  if (!id) refuse(`« ${oldName} » → « ${target} » : aucun membre actif de ce nom dans ${team.name}.`);
   return id;
 }
 
@@ -235,6 +247,7 @@ const localMatches = (await sql`
          to_char(kickoff_at at time zone 'Europe/Paris', 'YYYY-MM-DD') as day,
          ratings_published_at as "publishedAt"
   from matches
+  where team_id = ${team.id}
 `) as unknown as {
   id: string;
   opponentName: string;
@@ -279,7 +292,7 @@ if (unresolved.length > 0) {
   for (const line of unresolved) console.log(`    ${line}`);
   console.log("");
 }
-if (plans.length === 0) refuse("Aucun match de l'ancienne application ne correspond à cette base.");
+if (plans.length === 0) refuse(`Aucun match de l'ancienne application ne correspond à un match de ${team.name}.`);
 
 /* -------------------------------------------------------------------------- */
 /* Check, then plan                                                           */

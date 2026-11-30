@@ -3,11 +3,17 @@
  *
  * ```bash
  *   SUPABASE_SERVICE_ROLE_KEY='eyJ…' DATABASE_URL='…' \
- *     npx tsx --conditions=react-server scripts/push-match-to-old-app.mts
+ *     npx tsx --conditions=react-server scripts/push-match-to-old-app.mts --team les-7-orteils-de-la-main
  *   … --kickoff 2026-10-20     # a particular day, instead of the latest finished match
  *   … --commit                 # actually write
  *   … --replace                # overwrite a target that already has a result
  * ```
+ *
+ * `--team <slug>`, or `TEAM_SLUG` in the environment, is **required** (decision 236): that Supabase
+ * project is one team's, so the match pushed is the latest finished match **of that team**, and names
+ * are resolved only among that team's members. Without it this picked the latest finished match of
+ * any team in the database and would have pushed a second team's Sunday into this one's old app. In
+ * CI it comes from the repository variable `OLD_APP_TEAM_SLUG` (`.github/workflows/old-app.yml`).
  *
  * ## Why this exists
  *
@@ -106,7 +112,7 @@
  *
  * ## Safety
  *
- * Reads this app's database and **never writes it**. Writes only the one match in the old app, and
+ * Reads this app's database and **never writes it**, and reads only the one team's rows. Writes only the one match in the old app, and
  * only with `--commit`. A target that already carries a result is refused unless `--replace`, because
  * the normal way to lose data here is to re-run over something a person typed. Within the match the
  * writes are delete-then-insert on `lineups`, `substitutions`, `goals_for` and `goals_conceded` —
@@ -122,6 +128,7 @@ import postgres from "postgres";
 import type { SquadRole } from "../db/schema.js";
 import { actualPeriodStarts, formatMinuteFieldFr } from "../lib/match/clock.js";
 import { reduceMatch, type MatchEventRecord, type SquadEntry } from "../lib/match/reducer.js";
+import { teamOrRefuse, teamSlugOrRefuse } from "../lib/scripts/team-arg.js";
 import { OLD_TO_TARGET_DISPLAY_NAME } from "./radarlocal-names.mjs";
 
 const PROJECT_REF = "foqqovzyvstancdtxnyn";
@@ -171,6 +178,8 @@ function refuse(message: string): never {
   console.error(`ABANDON : ${message}`);
   process.exit(1);
 }
+
+const teamSlug = teamSlugOrRefuse(refuse);
 
 const url = process.env.DATABASE_URL;
 if (!url) refuse("DATABASE_URL n'est pas défini.");
@@ -234,7 +243,9 @@ async function rest<T>(
 
 const sql = postgres(url!, { max: 1 });
 console.log(`pousse     ${redact(url!)}`);
-console.log(`pousse     ${commit ? "ÉCRITURE (--commit)" : "simulation — rien ne sera écrit"}\n`);
+console.log(`pousse     ${commit ? "ÉCRITURE (--commit)" : "simulation — rien ne sera écrit"}`);
+const team = await teamOrRefuse(sql, teamSlug, refuse);
+console.log(`pousse     équipe ${team.name} (${team.slug})\n`);
 
 type MatchRow = {
   id: string;
@@ -255,7 +266,7 @@ const matches = (await sql`
          opponent_name as "opponentName", periods_count as "periodsCount",
          period_minutes as "periodMinutes", team_id as "teamId"
   from matches
-  where status = 'finished' ${kickoffArg ? sql`and to_char(kickoff_at at time zone 'Europe/Paris', 'YYYY-MM-DD') = ${kickoffArg}` : sql``}
+  where team_id = ${team.id} and status = 'finished' ${kickoffArg ? sql`and to_char(kickoff_at at time zone 'Europe/Paris', 'YYYY-MM-DD') = ${kickoffArg}` : sql``}
   order by kickoff_at desc
   limit 1
 `) as unknown as MatchRow[];
@@ -263,8 +274,8 @@ const match = matches[0];
 if (!match) {
   refuse(
     kickoffArg
-      ? `Aucun match terminé le ${kickoffArg} dans cette base.`
-      : "Aucun match terminé dans cette base.",
+      ? `Aucun match terminé le ${kickoffArg} pour ${team.name}.`
+      : `Aucun match terminé pour ${team.name}.`,
   );
 }
 console.log(`pousse     ${match!.day} contre ${match!.opponentName} (${match!.id})`);
@@ -280,12 +291,14 @@ const slots = (await sql`
   select id, position_code as "positionCode", sort from formation_slots
 `) as unknown as { id: string; positionCode: string | null; sort: number | null }[];
 const squad = (await sql`
-  select team_member_id as "teamMemberId", role from match_squad where match_id = ${match!.id}
+  select ms.team_member_id as "teamMemberId", ms.role
+  from match_squad ms join team_members tm on tm.id = ms.team_member_id
+  where ms.match_id = ${match!.id} and tm.team_id = ${team.id}
 `) as unknown as SquadEntry[];
 const members = (await sql`
   select tm.id, coalesce(u.display_name, u.username) as name
   from team_members tm left join users u on u.id = tm.user_id
-  where tm.team_id = ${match!.teamId}
+  where tm.team_id = ${team.id}
 `) as unknown as { id: string; name: string }[];
 const nameOf = new Map(members.map((m) => [m.id, m.name]));
 
