@@ -73,6 +73,18 @@ describe("redactAnalyticsUrl", () => {
     expect(redactAnalyticsUrl(`/match/${UUID}/saisie`)).toBe("/match/[id]/saisie");
   });
 
+  it("drops the account search of /admin/comptes, which holds a name (decision 235)", () => {
+    expect(redactAnalyticsUrl("https://dev.7orteils.bgonzva.fr/admin/comptes?q=Gaspard")).toBe(
+      "https://dev.7orteils.bgonzva.fr/admin/comptes",
+    );
+    expect(redactAnalyticsUrl("/admin/comptes?q=Gaspard")).toBe("/admin/comptes");
+    expect(redactAnalyticsUrl("/admin/comptes?q=Gaspard&page=2")).toBe("/admin/comptes?page=2");
+  });
+
+  it("redacts the team id of the deletion confirmation", () => {
+    expect(redactPathname(`/admin/equipes/${UUID}/supprimer`)).toBe("/admin/equipes/[id]/supprimer");
+  });
+
   it("returns an unreadable value untouched rather than dropping the event", () => {
     expect(redactAnalyticsUrl("not a url")).toBe("not a url");
   });

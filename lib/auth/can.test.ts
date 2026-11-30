@@ -37,6 +37,38 @@ describe("can — super admin", () => {
     expect(can(superAdmin, "match:selectSquad", { teamId: OTHER_TEAM })).toBe(true);
     expect(can(superAdmin, "team:appointCoach", { teamId: OTHER_TEAM })).toBe(true);
   });
+
+  it("is the only one who reaches the platform actions (decision 235)", () => {
+    for (const action of PLATFORM) {
+      expect(can(superAdmin, action, { teamId: "" })).toBe(true);
+      expect(can(superAdmin, action, { teamId: OTHER_TEAM })).toBe(true);
+    }
+  });
+});
+
+const PLATFORM = [
+  "team:create",
+  "platform:read",
+  "team:archive",
+  "team:delete",
+  "user:resetPassword",
+] as const;
+
+describe("can — platform actions, for anybody but the super admin", () => {
+  it("are refused to a coach, on his own team and on the empty teamId `/admin` passes", () => {
+    for (const action of PLATFORM) {
+      expect(can(coach, action, { teamId: TEAM })).toBe(false);
+      expect(can(coach, action, { teamId: "" })).toBe(false);
+      expect(can(playerCoach, action, { teamId: TEAM })).toBe(false);
+    }
+  });
+
+  it("are refused to a player and to an account in no team", () => {
+    for (const action of PLATFORM) {
+      expect(can(player, action, { teamId: TEAM })).toBe(false);
+      expect(can(actor(), action, { teamId: "" })).toBe(false);
+    }
+  });
 });
 
 describe("can — players", () => {

@@ -8,6 +8,9 @@
  * Every page under this layout can therefore assume a signed-in member of a real team. It
  * still has to call `can()` before mutating anything (invariant 4): being here proves
  * membership, not permission.
+ *
+ * The one reader who is here without a membership is the super admin who opened a team from
+ * `/admin` (decision 235); the shell says so on every screen.
  */
 
 import { AppShell } from "@/components/nav/app-shell";
@@ -22,6 +25,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       team={{ name: team.name, crestUrl: team.crestUrl, primaryColor: team.primaryColor }}
       user={{ displayName: user.displayName }}
       isCoach={team.isCoach}
+      isSuperAdmin={user.isSuperAdmin}
+      // A super admin opened this team from `/admin` without belonging to it (decision 235).
+      adminView={team.membershipId === null}
     >
       {children}
     </AppShell>

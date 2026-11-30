@@ -28,6 +28,8 @@
 const DYNAMIC_CHILDREN: Record<string, string> = {
   joueur: "[id]",
   match: "[id]",
+  // `/admin/equipes/[id]/supprimer` (decision 235).
+  equipes: "[id]",
   composition: "[lineupId]",
 };
 
@@ -72,15 +74,23 @@ export function redactPathname(pathname: string): string {
  *
  * The event's `url` is an absolute href in the browser, but the type says `string` and nothing
  * stops the script from passing a bare path, so both are handled: a value `URL` cannot parse is
- * treated as a pathname. The query string is left alone — no route in this app carries an id in
- * one — and a URL that cannot be read at all is returned untouched rather than dropped.
+ * treated as a pathname. The query string is left alone but for `q`, the account search of
+ * `/admin/comptes` (decision 235), which holds whatever name the super admin typed. A URL that cannot
+ * be read at all is returned untouched rather than dropped.
  */
 export function redactAnalyticsUrl(url: string): string {
   try {
     const parsed = new URL(url);
     parsed.pathname = redactPathname(parsed.pathname);
+    if (parsed.searchParams.has("q")) parsed.searchParams.delete("q");
     return parsed.toString();
   } catch {
-    return url.startsWith("/") ? redactPathname(url) : url;
+    if (!url.startsWith("/")) return url;
+    const [path, query] = url.split("?", 2);
+    if (query === undefined) return redactPathname(path);
+    const params = new URLSearchParams(query);
+    params.delete("q");
+    const rest = params.toString();
+    return rest ? `${redactPathname(path)}?${rest}` : redactPathname(path);
   }
 }

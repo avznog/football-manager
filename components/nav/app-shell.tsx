@@ -13,6 +13,13 @@ export type AppShellProps = {
   team: { name: string; crestUrl: string | null; primaryColor: string };
   user: { displayName: string };
   isCoach: boolean;
+  /** The super admin gets a way to `/admin` in the sidebar (decision 235). */
+  isSuperAdmin?: boolean;
+  /**
+   * The super admin is looking at a team he is not a member of (`ActiveTeam.membershipId === null`).
+   * Said on every screen, because everything he does there is done to somebody else's team.
+   */
+  adminView?: boolean;
   children: React.ReactNode;
 };
 
@@ -61,7 +68,14 @@ function TeamMark({
  * (decision 014): the crest fallback disc and a hairline rule under the header.
  * It is never used as the interactive accent.
  */
-export function AppShell({ team, user, isCoach, children }: AppShellProps) {
+export function AppShell({
+  team,
+  user,
+  isCoach,
+  isSuperAdmin = false,
+  adminView = false,
+  children,
+}: AppShellProps) {
   const clubColor = parseHex(team.primaryColor) ? team.primaryColor : undefined;
 
   return (
@@ -112,14 +126,39 @@ export function AppShell({ team, user, isCoach, children }: AppShellProps) {
             </span>
           </Link>
         </div>
+        {adminView ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-warning/40 bg-warning/10 px-4 py-2 text-sm text-warning md:px-6">
+            <p className="font-medium">Mode administrateur — tu n’es pas membre de cette équipe</p>
+            <Link href="/admin" className="inline-flex min-h-11 items-center font-semibold underline">
+              Revenir à l’administration
+            </Link>
+          </div>
+        ) : null}
       </header>
 
       <div className="flex flex-1">
-        <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-56 shrink-0 flex-col border-r border-border/60 bg-surface py-4 md:flex">
+        {/* The banner makes the header ~4rem taller (one line from `md:`), so the sidebar sits and sizes
+            under it instead of sliding its theme toggle off the bottom of the screen. */}
+        <aside
+          className={cn(
+            "sticky hidden w-56 shrink-0 flex-col border-r border-border/60 bg-surface py-4 md:flex",
+            adminView ? "top-30 h-[calc(100dvh-7.5rem)]" : "top-14 h-[calc(100dvh-3.5rem)]",
+          )}
+        >
           <SidebarNav />
           {isCoach ? (
             <p className="mt-3 px-4">
               <Badge variant="accent">Coach</Badge>
+            </p>
+          ) : null}
+          {isSuperAdmin ? (
+            <p className="mt-3 px-2">
+              <Link
+                href="/admin"
+                className="flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-ink-muted hover:bg-surface-2 hover:text-ink"
+              >
+                Administration
+              </Link>
             </p>
           ) : null}
           {/* Desktop convenience. The `/moi` page can render the full

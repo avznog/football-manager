@@ -152,6 +152,20 @@ export default async function MePage() {
         )}
       </Card>
 
+      {/* The phone's way to `/admin` (decision 235): the bottom tab bar is the team's four tabs, and
+          the sidebar's link only exists from `md:`. */}
+      {user.isSuperAdmin ? (
+        <Card
+          title="Administration"
+          description="Toutes les équipes et tous les comptes."
+          className="lg:col-start-2 lg:row-start-4 xl:col-start-2 xl:row-start-3"
+        >
+          <ButtonLink href="/admin" variant="secondary">
+            Ouvrir l’administration
+          </ButtonLink>
+        </Card>
+      ) : null}
+
       <form action={logout} className="lg:col-start-1 lg:row-start-4 xl:row-start-3">
         <Button type="submit" variant="danger">
           Se déconnecter

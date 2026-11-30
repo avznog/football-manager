@@ -5,12 +5,12 @@ import "server-only";
  * Component never imports a `"use server"` module just to render a list.
  */
 
-import { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { cache } from "react";
 
 import { db } from "@/db/client";
 import { isPositionCode } from "@/db/reference";
-import { injuries, invites, playerPositions, teamMembers, users } from "@/db/schema";
+import { injuries, invites, playerPositions, teamMembers, teams, users } from "@/db/schema";
 import type { TeamRole } from "@/db/schema";
 import type { PositionPreference } from "@/lib/pitch/preferences";
 import { type PreferredPosition, sortPreferredPositions } from "@/lib/player/positions";
@@ -171,10 +171,31 @@ export async function getUserTeams(
   const rows = await db.query.teamMembers.findMany({
     where: and(eq(teamMembers.userId, userId), isNull(teamMembers.leftAt)),
     columns: { teamId: true, role: true },
-    with: { team: { columns: { name: true } } },
+    with: { team: { columns: { name: true, archivedAt: true } } },
   });
 
-  return rows
-    .map((row) => ({ teamId: row.teamId, name: row.team.name, role: row.role }))
-    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  return (
+    rows
+      // An archived team is not one he can switch to (decision 235): `getActor` has dropped it.
+      .filter((row) => row.team.archivedAt === null)
+      .map((row) => ({ teamId: row.teamId, name: row.team.name, role: row.role }))
+      .sort((a, b) => a.name.localeCompare(b.name, "fr"))
+  );
+}
+
+/**
+ * Whether the account still belongs to a team that the super admin has archived. Read by
+ * `/rejoindre` only, to tell somebody who lost his team why (decision 235) rather than greeting him
+ * like a stranger with no code.
+ */
+export async function hasArchivedMembership(userId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: teamMembers.id })
+    .from(teamMembers)
+    .innerJoin(teams, eq(teams.id, teamMembers.teamId))
+    .where(
+      and(eq(teamMembers.userId, userId), isNull(teamMembers.leftAt), isNotNull(teams.archivedAt)),
+    )
+    .limit(1);
+  return row !== undefined;
 }
