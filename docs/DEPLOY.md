@@ -161,7 +161,8 @@ reach production. It is no longer what the split rests on.
 Both `vercel deploy --prebuilt` calls pass `--archive=tgz` (decision 240). Without it the CLI uploads the
 prebuilt tree **file by file**, thousands of uploads per deploy, and the Hobby plan refuses every deploy
 for 24 hours past 5000 a day: « Too many requests - try again in 24 hours (more than 5000, code:
-"api-upload-free") ». The archive counts as one. It does not lift a quota already spent — that is a wait.
+"api-upload-free") ». The archive counts as one. Despite its message the limit behaves like a rolling
+window (an archive deploy passed twenty minutes after a refusal on 2026-12-01), so wait a little and rerun.
 The deploy step also retries itself once after 30 s, for the « fetch failed » the CLI has thrown after a
 finished upload; with the archive a retry is one more upload, not thousands. If both attempts fail, the
 retry is still `gh run rerun --failed <run-id>`.
