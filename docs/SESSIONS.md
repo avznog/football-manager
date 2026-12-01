@@ -8026,3 +8026,9 @@ deleted. Screens at 390 px listed in the ROADMAP section. `e2e/formation.spec.ts
 
 Note: `.claude/worktrees/agent-a40d7504aa3077a6e` (an old agent worktree, not in git) holds `.next`
 build output that `npm run lint` reports as 5 errors locally; CI never sees it.
+
+## 2026-12-01 — Deploys as one archive
+
+Decision **240**: `--archive=tgz` and one in-step retry on both `vercel deploy --prebuilt` calls, after the
+Hobby plan's 5000-uploads-a-day limit stopped the preview deploy of #289 (fix found by lawyer-crm's session,
+which hit the same limit). Not yet observed working: Vercel refuses every deploy until the quota resets.

@@ -9743,3 +9743,16 @@ the wishes identical before and after.
 
 `push-match-to-old-app.mts` refuses a match played on any shape but the 1-2-3-1 — the old app knows only
 the 2-3-1. 7orteils stays on it, so the CI job is unaffected.
+
+## 240 — Deploys upload one archive, and retry themselves once
+
+**2026-12-01.** The preview deploy of #289 failed with « Too many requests - try again in 24 hours (more
+than 5000, code: "api-upload-free") »: `vercel deploy --prebuilt` uploads the `.vercel/output` tree file by
+file — thousands of uploads — and the Hobby plan stops every deploy for a day past 5000. Four deploy
+retries that day, each after a « fetch failed », were enough to spend it. lawyer-crm hit the same limit the
+same day and found the fix: `--archive=tgz`, which sends the tree as one archive that counts as one upload.
+
+Both deploy steps (`ci.yml` preview, `release.yml` production) now pass `--archive=tgz` and retry the
+`vercel deploy` command once after 30 s — only that command, since the build output is already on the
+runner. A spent quota is not something either fixes: it is a 24-hour wait. Unverified until the first
+deploy after the quota resets, because no deploy can run before then.
