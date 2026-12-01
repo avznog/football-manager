@@ -24,7 +24,7 @@ rots.
 
 | session | machine | where it ran | cost (USD) |
 |---|---|---|---|
-| `7054d16c` | Linux | the main checkout | 1848.66 (2026-11-30) |
+| `7054d16c` | Linux | the main checkout | 1848.66 (2026-12-01) |
 | `e0c60542` | macOS | the main checkout, 2026-09-22 → 2026-10-06 | 529.93 |
 | `62dacd8d` | Linux | worktree `binary-spinning-hickey` | 152.34 |
 | `efba1c3d` | Linux | worktree `ux-analyser` | 96.63 |

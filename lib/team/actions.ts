@@ -18,6 +18,9 @@ import { assertCan } from "@/lib/auth/can";
 import { requireActor } from "@/lib/auth/dal";
 import { hashPassword } from "@/lib/auth/password";
 import { passwordSchema, type FormState, toFormState } from "@/lib/auth/validation";
+import { formationShortLabelFr } from "@/db/reference";
+import { changeTeamFormation } from "@/lib/formation/change";
+import { getSelectableFormations } from "@/lib/formation/queries";
 import { CREST_KEEP } from "./crest";
 import { wouldLeaveNoCoach } from "./coaches";
 import { coachPasswordResetRefusalFr } from "./password-reset";
@@ -26,6 +29,7 @@ import { getActiveCoachIds } from "./queries";
 import {
   createInviteSchema,
   memberTargetSchema,
+  setTeamFormationSchema,
   teamRoleSchema,
   updateMemberSchema,
   updateTeamSchema,
@@ -36,6 +40,47 @@ import {
  * team **without** making him a member (`createTeamAsAdmin` in `lib/admin/actions.ts`, decision 235).
  * The inserts both paths share live in `./provision.ts`.
  */
+
+export type SetFormationState =
+  | { done: true; labelFr: string; matchesMoved: number }
+  | NonNullable<FormState>
+  | undefined;
+
+/**
+ * The coach picks the team's formation among the four built-ins (decision 239). Played matches keep
+ * theirs; the compositions of upcoming matches follow (`lib/formation/change.ts`).
+ */
+export async function setTeamFormation(
+  _prev: SetFormationState,
+  formData: FormData,
+): Promise<SetFormationState> {
+  const actor = await requireActor();
+  const parsed = setTeamFormationSchema.safeParse({
+    teamId: formData.get("teamId"),
+    formationId: formData.get("formationId"),
+  });
+  if (!parsed.success) return toFormState(parsed.error);
+  const { teamId, formationId } = parsed.data;
+
+  assertCan(actor, "team:update", { teamId });
+
+  // Only the four shapes on offer: a forged id of a retired or another team's formation is refused.
+  const offered = (await getSelectableFormations()).find((formation) => formation.id === formationId);
+  if (!offered) return { error: "Cette formation n’est pas proposée." };
+
+  const change = await changeTeamFormation(teamId, formationId);
+
+  revalidatePath("/equipe");
+  revalidatePath("/calendrier");
+  revalidatePath("/stats");
+  revalidatePath("/match", "layout");
+  revalidatePath("/joueur", "layout");
+  return {
+    done: true,
+    labelFr: formationShortLabelFr(offered.label),
+    matchesMoved: change.matchesMoved,
+  };
+}
 
 export async function updateTeam(_prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireActor();

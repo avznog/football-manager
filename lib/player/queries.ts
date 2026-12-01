@@ -15,6 +15,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { isPositionCode } from "@/db/reference";
 import { injuries, playerPositions, teamMembers, users } from "@/db/schema";
+import { wishIsInTeamShape } from "./wish-in-shape";
 import type { TeamRole } from "@/db/schema";
 import type { PositionPreference } from "@/lib/pitch/preferences";
 import { wouldLeaveNoCoach } from "@/lib/team/coaches";
@@ -124,7 +125,8 @@ export async function getPreferredPositions(
       preference: playerPositions.preference,
     })
     .from(playerPositions)
-    .where(eq(playerPositions.teamMemberId, membershipId));
+    .innerJoin(teamMembers, eq(teamMembers.id, playerPositions.teamMemberId))
+    .where(and(eq(playerPositions.teamMemberId, membershipId), wishIsInTeamShape));
 
   // `player_positions.position_code` is `text` referencing the reference table, so a code the
   // closed list in `db/reference.ts` does not know is dropped rather than cast blindly.

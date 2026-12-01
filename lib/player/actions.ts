@@ -25,13 +25,14 @@
  * — known and not yet worth the noise, not overlooked.
  */
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/db/client";
 import { injuries, playerPositions, teamMembers } from "@/db/schema";
 import { type Action, type Actor, assertCan, can } from "@/lib/auth/can";
 import { requireActor } from "@/lib/auth/dal";
+import { getTeamFormation } from "@/lib/formation/queries";
 import { type FormState, toFormState } from "@/lib/auth/validation";
 import { updateMember } from "@/lib/team/actions";
 import { isFutureDate, parisDate } from "./injury";
@@ -121,7 +122,16 @@ export async function updatePlayerPositions(
     return { error: "Ce membre n’est pas joueur : il n’a pas de postes à choisir." };
   }
 
-  const rows = toPositionRows(primary, secondary);
+  /*
+   * Only the posts of the team's formation are this form's (decision 239). A wish for a post the shape
+   * lacks — « Ailier » in a 3-2-1 — is not on the picker, so it is neither sent nor deleted: it stays,
+   * and comes back to the picker if the team returns to a shape with it. A code the shape lacks in the
+   * submission is dropped as a stale tab.
+   */
+  const formation = await getTeamFormation(teamId);
+  const inShape = new Set(formation?.slots.map((slot) => slot.positionCode) ?? []);
+  const rows = toPositionRows(primary, secondary).filter((row) => inShape.has(row.code));
+  const hasPrimary = rows.some((row) => row.preference === "primary");
 
   // Only the write is guarded. The schema parse and `assertCan` stay outside on purpose:
   // a malformed form is already a `FormState` the picker can render, and a `ForbiddenError` must
@@ -131,7 +141,24 @@ export async function updatePlayerPositions(
   // player posting his own: the form is no longer rendered for him, so a post from him is forged.
   try {
     await db.transaction(async (tx) => {
-      await tx.delete(playerPositions).where(eq(playerPositions.teamMemberId, memberId));
+      const shapeCodes = [...inShape];
+      await tx
+        .delete(playerPositions)
+        .where(
+          and(
+            eq(playerPositions.teamMemberId, memberId),
+            shapeCodes.length > 0 ? inArray(playerPositions.positionCode, shapeCodes) : undefined,
+          ),
+        );
+      // At most one primary (`docs/DATA_MODEL.md`): a kept off-shape primary yields to a new one.
+      if (hasPrimary) {
+        await tx
+          .update(playerPositions)
+          .set({ preference: "secondary" })
+          .where(
+            and(eq(playerPositions.teamMemberId, memberId), eq(playerPositions.preference, "primary")),
+          );
+      }
       if (rows.length > 0) {
         await tx.insert(playerPositions).values(
           rows.map((row) => ({

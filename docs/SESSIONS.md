@@ -8008,3 +8008,21 @@ The owner set the repository variable `OLD_APP_TEAM_SLUG = les-7-orteils-de-la-m
   (`ep-sweet-cake`), not production — identify an endpoint before writing to it.
 - **Backups** (decision 238): lawyer-crm's nightly `pg_dump | age | rclone` to Google Drive, mirrored.
   Needs the owner's secrets and variables before its first run (`docs/DEPLOY.md` « Backups »).
+
+## 2026-12-01 — A formation per team
+
+Decision **239**, migration `0018`. Four built-ins (2-3-1 default, 3-2-1, 2-2-2, 3-1-2) and `LAT`
+« Latéral »; `teams.formation_id`; `getTeamFormation` everywhere a shape is drawn; `setTeamFormation` and
+`lib/formation/change.ts` move upcoming compositions with `remapLineup` (`lib/composition/remap.ts`, 6
+tests); a « Formation » card on `/equipe`; the shape at team creation in `/admin`; wishes outside the
+shape kept but hidden (`wishIsInTeamShape`); « Impact par poste » hides empty posts the shape lacks; the
+équipe type judges a Latéral as a defender, its cache key unchanged for the 1-2-3-1; `push-match` refuses
+a match not on the 1-2-3-1.
+
+Checked: production read-only (43 compositions and every slot id in the log on the 1-2-3-1; the three
+rewritten rows unused). Migration replayed on a fresh `pg_dump` of production in a throwaway postgres:18:
+stats, position cache, compositions, the 1-2-3-1's slots, event count and wishes identical; the dump was
+deleted. Screens at 390 px listed in the ROADMAP section. `e2e/formation.spec.ts` added.
+
+Note: `.claude/worktrees/agent-a40d7504aa3077a6e` (an old agent worktree, not in git) holds `.next`
+build output that `npm run lint` reports as 5 errors locally; CI never sees it.

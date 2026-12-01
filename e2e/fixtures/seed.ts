@@ -29,7 +29,8 @@ import { and, eq, isNull, like } from "drizzle-orm";
 
 import "../../db/load-env";
 import { db, sql } from "../../db/client";
-import { POSITIONS, THE_FORMATION } from "../../db/reference";
+import { BUILTIN_FORMATIONS, POSITIONS } from "../../db/reference";
+import { builtinFormationId } from "../../lib/formation/builtin";
 import {
   competitions,
   formationSlots,
@@ -99,7 +100,7 @@ async function pruneOldFixtures(): Promise<void> {
 /* -------------------------------------------------------------------------- */
 
 /**
- * The position vocabulary and the one shared formation the composition editor needs to render.
+ * The position vocabulary and the built-in formations the composition editor needs to render.
  * Both are idempotent: on a machine that has run `npm run db:seed` this does nothing at all.
  */
 async function ensureReferenceData(): Promise<void> {
@@ -117,29 +118,29 @@ async function ensureReferenceData(): Promise<void> {
     )
     .onConflictDoNothing();
 
-  const template = THE_FORMATION;
+  for (const template of BUILTIN_FORMATIONS) {
+    const [existing] = await db
+      .select({ id: formations.id })
+      .from(formations)
+      .where(and(isNull(formations.teamId), eq(formations.label, template.label)))
+      .limit(1);
+    if (existing) continue;
 
-  const [existing] = await db
-    .select({ id: formations.id })
-    .from(formations)
-    .where(and(isNull(formations.teamId), eq(formations.label, template.label)))
-    .limit(1);
-  if (existing) return;
+    const [created] = await db
+      .insert(formations)
+      .values({ teamId: null, name: template.name, label: template.label })
+      .returning({ id: formations.id });
 
-  const [created] = await db
-    .insert(formations)
-    .values({ teamId: null, name: template.name, label: template.label })
-    .returning({ id: formations.id });
-
-  await db.insert(formationSlots).values(
-    template.slots.map((slot) => ({
-      formationId: created.id,
-      positionCode: slot.positionCode,
-      x: slot.x,
-      y: slot.y,
-      sort: slot.sort,
-    })),
-  );
+    await db.insert(formationSlots).values(
+      template.slots.map((slot) => ({
+        formationId: created.id,
+        positionCode: slot.positionCode,
+        x: slot.x,
+        y: slot.y,
+        sort: slot.sort,
+      })),
+    );
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -149,7 +150,7 @@ async function ensureReferenceData(): Promise<void> {
 async function createTeam(runId: string): Promise<Fixture> {
   const [team] = await db
     .insert(teams)
-    .values({ name: `E2E ${runId}`, slug: `${PREFIX}${runId}` })
+    .values({ name: `E2E ${runId}`, slug: `${PREFIX}${runId}`, formationId: await builtinFormationId(db) })
     .returning({ id: teams.id, name: teams.name, slug: teams.slug });
 
   // What `createTeam` gives a real team (decision 107). The happy path never opens the

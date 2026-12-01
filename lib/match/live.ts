@@ -86,10 +86,10 @@ export async function getLiveMatch(teamId: string, matchId: string): Promise<Liv
       .innerJoin(formations, eq(formations.id, lineups.formationId))
       .where(eq(lineups.matchId, matchId))
       .orderBy(asc(lineups.fromMinute)),
-    // The one formation the composer offers (decision 157). The slots below are still the whole
-    // catalogue's — built-ins, retired ones included, and the team's own — because the reducer needs
-    // the slots of whatever formation the log happens to mention, and an old match may mention one
-    // nobody can pick any more.
+    // The team's formation, the one the composer offers (decision 239). The slots below are still the
+    // whole catalogue's — built-ins, retired ones included, and the team's own — because the reducer
+    // needs the slots of whatever formation the log happens to mention, and a match played before the
+    // team changed shape mentions the old one.
     db
       .select({
         id: formations.id,
@@ -97,9 +97,9 @@ export async function getLiveMatch(teamId: string, matchId: string): Promise<Liv
         label: formations.label,
         teamId: formations.teamId,
       })
-      .from(formations)
-      .where(and(isNull(formations.teamId), eq(formations.label, DEFAULT_FORMATION_LABEL)))
-      .orderBy(asc(formations.createdAt))
+      .from(teams)
+      .innerJoin(formations, eq(formations.id, teams.formationId))
+      .where(eq(teams.id, teamId))
       .limit(1),
     db
       .select({

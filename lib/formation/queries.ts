@@ -1,9 +1,9 @@
 import "server-only";
 
 /**
- * Reads about formations. There is one the app offers — the built-in `1-2-3-1` (decision 157) — and
- * the slots of any formation a stored composition or event happens to point at, which may be one of
- * the retired ones. Kept apart from the actions so a Server Component can read it without importing
+ * Reads about formations: the one a team plays (`teams.formation_id`, decision 239), the four built-ins
+ * a team may choose from, and the slots of any formation a stored composition or event happens to
+ * point at, which may be one of the retired ones. Kept apart from the actions so a Server Component can read it without importing
  * a `"use server"` module (`CLAUDE.md`).
  *
  * Everything returned is plain and serialisable — the editor is a client component, and a Drizzle
@@ -14,8 +14,11 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { cache } from "react";
 
 import { db } from "@/db/client";
-import { DEFAULT_FORMATION_LABEL, THE_FORMATION } from "@/db/reference";
-import { formationSlots, formations } from "@/db/schema";
+import { BUILTIN_FORMATIONS, formationByLabel } from "@/db/reference";
+import { formationSlots, formations, teams } from "@/db/schema";
+
+/** The handle Drizzle hands to a `db.transaction` callback — or the pool itself. */
+type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export type FormationSlotRow = {
   id: string;
@@ -38,22 +41,17 @@ export type FormationRow = {
 };
 
 /**
- * The one formation every composition stands on: the built-in row labelled `1-2-3-1`.
+ * The formation a team plays (decision 239): the built-in its `teams.formation_id` names, with slots.
  *
- * `null` only on a database whose `formations` table is empty — `0009_seed_formations.sql` makes that
- * impossible after `db:migrate`, but the screens still have a sentence for it rather than a crash. No
- * `teamId`: the formation is shared, and a team-drawn shape is no longer something a team can have.
- *
- * `cache()`d per request, like `getSeasonStats`: `/stats/equipe-type` reads it twice in one render —
- * once in the page, for the « aucune formation » empty state, and once in the Server Action that
- * resolves the seven — and the shared formation cannot change between the two.
+ * `null` only for a team that does not exist. `cache()`d per request: `/stats/equipe-type` reads it
+ * twice in one render — once in the page, once in the Server Action resolving the seven.
  */
-export const getTheFormation = cache(async (): Promise<FormationRow | null> => {
+export const getTeamFormation = cache(async (teamId: string): Promise<FormationRow | null> => {
   const [row] = await db
-    .select({ id: formations.id, name: formations.name, label: formations.label })
-    .from(formations)
-    .where(and(isNull(formations.teamId), eq(formations.label, DEFAULT_FORMATION_LABEL)))
-    .orderBy(asc(formations.createdAt))
+    .select({ id: formations.id, name: formations.name, label: formations.label, teamId: formations.teamId })
+    .from(teams)
+    .innerJoin(formations, eq(formations.id, teams.formationId))
+    .where(eq(teams.id, teamId))
     .limit(1);
   if (!row) return null;
 
@@ -62,19 +60,56 @@ export const getTheFormation = cache(async (): Promise<FormationRow | null> => {
     id: row.id,
     name: row.name,
     label: row.label,
-    isBuiltin: true,
-    descriptionFr: THE_FORMATION.descriptionFr,
+    isBuiltin: row.teamId === null,
+    descriptionFr: formationByLabel(row.label)?.descriptionFr ?? null,
     slots: slots.get(row.id) ?? [],
   };
+});
+
+/**
+ * The built-in formations a team may choose from (decision 239), in `BUILTIN_FORMATIONS` order, with
+ * their slots: the four rows with no team whose label is one of the templates.
+ */
+export const getSelectableFormations = cache(async (): Promise<FormationRow[]> => {
+  const labels = BUILTIN_FORMATIONS.map((template) => template.label);
+  const rows = await db
+    .select({ id: formations.id, name: formations.name, label: formations.label })
+    .from(formations)
+    .where(and(isNull(formations.teamId), inArray(formations.label, labels)))
+    .orderBy(asc(formations.createdAt));
+  const slots = await getFormationSlots(rows.map((row) => row.id));
+  // One row per label (the oldest), in the templates' order.
+  const byLabel = new Map<string, (typeof rows)[number]>();
+  for (const row of rows) if (!byLabel.has(row.label)) byLabel.set(row.label, row);
+  return labels.flatMap((label) => {
+    const row = byLabel.get(label);
+    if (!row) return [];
+    return [
+      {
+        id: row.id,
+        name: row.name,
+        label: row.label,
+        isBuiltin: true,
+        descriptionFr: formationByLabel(label)?.descriptionFr ?? null,
+        slots: slots.get(row.id) ?? [],
+      },
+    ];
+  });
 });
 
 /** The slots of an arbitrary set of formations, keyed by formation id. */
 export async function getFormationSlots(
   formationIds: readonly string[],
+  /**
+   * The caller's transaction, when it has one. Never let a query inside a transaction take the pool
+   * instead: in production the pool is one connection (`db/client.ts`), so it would wait forever for
+   * the connection the transaction holds — which is exactly how `changeTeamFormation` first hung.
+   */
+  executor: Executor = db,
 ): Promise<Map<string, FormationSlotRow[]>> {
   if (formationIds.length === 0) return new Map();
 
-  const rows = await db
+  const rows = await executor
     .select({
       id: formationSlots.id,
       formationId: formationSlots.formationId,

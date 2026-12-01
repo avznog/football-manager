@@ -7,6 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import {
+  BUILTIN_FORMATIONS,
+  DEFAULT_FORMATION_LABEL,
+  formationShortLabelFr,
+} from "@/db/reference";
 import { createTeamAsAdmin } from "@/lib/admin/actions";
 import { INVITE_TTL_DAYS, formatInviteCode } from "@/lib/team/invite-code";
 
@@ -83,6 +89,24 @@ export function CreateTeamForm() {
               spellCheck={false}
               placeholder="fc-deux-ponts"
             />
+          )}
+        </Field>
+
+        <Field htmlFor="team-formation" label="Formation" error={failed?.fieldErrors?.formationLabel}>
+          {(wiring) => (
+            <Select
+              id={wiring.id}
+              aria-describedby={wiring.describedBy}
+              invalid={wiring.invalid}
+              name="formationLabel"
+              defaultValue={DEFAULT_FORMATION_LABEL}
+            >
+              {BUILTIN_FORMATIONS.map((formation) => (
+                <option key={formation.label} value={formation.label}>
+                  {formationShortLabelFr(formation.label)}
+                </option>
+              ))}
+            </Select>
           )}
         </Field>
 

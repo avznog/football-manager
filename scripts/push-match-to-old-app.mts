@@ -287,6 +287,30 @@ const events = (await sql`
 `) as unknown as MatchEventRecord[];
 if (events.length === 0) refuse("Ce match n'a aucun événement : il n'y a rien à pousser.");
 
+/*
+ * The old app only knows the 2-3-1 (`SLOT_POOL`). A match played on another shape — a team may change
+ * formation since decision 239 — has posts it cannot place, so it is refused here rather than pushed
+ * with players at the wrong posts.
+ */
+const shapes = (await sql`
+  select distinct f.label from match_events e
+  cross join lateral (
+    select jsonb_array_elements(e.payload->'slots')->>'slotId' as sid where e.type = 'LINEUP_APPLIED'
+    union all select e.payload->>'slotId' where e.type = 'SUBSTITUTION'
+    union all select e.payload->>'toSlotId' where e.type = 'POSITION_CHANGE'
+  ) ids
+  join formation_slots fs on fs.id::text = ids.sid
+  join formations f on f.id = fs.formation_id
+  where e.match_id = ${match!.id}
+`) as unknown as { label: string }[];
+const foreignShapes = shapes.map((row) => row.label).filter((label) => label !== "1-2-3-1");
+if (foreignShapes.length > 0) {
+  refuse(
+    `Ce match a été joué en ${foreignShapes.join(", ")} : l'ancienne application ne connaît que le ` +
+      `2-3-1, elle ne saurait pas où placer les joueurs.`,
+  );
+}
+
 const slots = (await sql`
   select id, position_code as "positionCode", sort from formation_slots
 `) as unknown as { id: string; positionCode: string | null; sort: number | null }[];

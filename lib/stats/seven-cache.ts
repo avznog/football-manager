@@ -29,10 +29,14 @@
  *   screen, but the pin does move (it already has once), so putting it in the key would throw away every
  *   row the day it does — and the previous answer over the same figures is still the answer the
  *   screen already showed. A deliberate stale-tolerance, not an oversight.
- * - **the slots**. There is one formation (decision 157); when there are two, add it.
+ * - **the default formation**. A team on the 1-2-3-1 hashes as it did when that was the only shape, so
+ *   its stored answers stay valid; any other formation adds its label (decision 239), so a seven drawn
+ *   on one shape is never served on another.
  */
 
 import { createHash } from "node:crypto";
+
+import { DEFAULT_FORMATION_LABEL } from "@/db/reference";
 
 import { candidateOrder, type BestSevenSlot } from "./best-seven";
 import {
@@ -104,11 +108,13 @@ export function sevenFingerprint(
   competitionId: string | null,
   context: string,
   candidates: readonly SevenCandidate[],
+  formationLabel: string = DEFAULT_FORMATION_LABEL,
 ): string {
   const material = [
     FINGERPRINT_VERSION,
     `kind=${kind}`,
     `competition=${competitionId ?? "all"}`,
+    ...(formationLabel === DEFAULT_FORMATION_LABEL ? [] : [`formation=${formationLabel}`]),
     `context=${normalizeSevenContext(context)}`,
     ...candidates.map(candidateLine).sort(),
   ].join("\n");

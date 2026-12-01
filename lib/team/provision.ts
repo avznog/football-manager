@@ -16,6 +16,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { competitions, invites, teams, type TeamRole } from "@/db/schema";
 import { defaultCompetitionRows } from "@/lib/competition/defaults";
+import { builtinFormationId } from "@/lib/formation/builtin";
 import { INVITE_TTL_DAYS, generateInviteCode } from "./invite-code";
 
 /** The handle Drizzle hands to a `db.transaction` callback — or the pool itself. */
@@ -45,11 +46,20 @@ export async function isSlugTaken(tx: Executor, slug: string): Promise<boolean> 
  */
 export async function insertTeam(
   tx: Executor,
-  values: { name: string; slug: string; primaryColor: string; secondaryColor: string },
+  values: {
+    name: string;
+    slug: string;
+    primaryColor: string;
+    secondaryColor: string;
+    /** A built-in's label (decision 239); the default 1-2-3-1 when omitted. */
+    formationLabel?: string;
+  },
 ): Promise<{ id: string; name: string; slug: string }> {
+  const { formationLabel, ...columns } = values;
+  const formationId = await builtinFormationId(tx, formationLabel);
   const [team] = await tx
     .insert(teams)
-    .values(values)
+    .values({ ...columns, formationId })
     .returning({ id: teams.id, name: teams.name, slug: teams.slug });
   await tx.insert(competitions).values(defaultCompetitionRows(team.id));
   return team;

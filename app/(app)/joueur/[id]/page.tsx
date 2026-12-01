@@ -23,6 +23,7 @@ import { requireTeamContext } from "@/lib/auth/dal";
 import { formatDateFr, injuryStatus, parisDate } from "@/lib/player/injury";
 import { noPlayerSheetTitleFr, removeMemberCardFr } from "@/lib/player/labels";
 import { positionsSignature } from "@/lib/player/positions";
+import { getTeamFormation } from "@/lib/formation/queries";
 import { getPlayerProfile } from "@/lib/player/queries";
 import { shirtNameValueFr } from "@/lib/player/shirt";
 import { removeMember, setMemberRole } from "@/lib/team/actions";
@@ -41,7 +42,10 @@ export async function generateMetadata({ params }: PageProps<"/joueur/[id]">) {
 
 export default async function PlayerPage({ params }: PageProps<"/joueur/[id]">) {
   const [{ actor, team }, { id }] = await Promise.all([requireTeamContext(), params]);
-  const profile = await getPlayerProfile(team.id, id);
+  const [profile, formation] = await Promise.all([
+    getPlayerProfile(team.id, id),
+    getTeamFormation(team.id),
+  ]);
   if (!profile) notFound();
 
   const isSelf = team.membershipId === profile.membershipId;
@@ -142,6 +146,7 @@ export default async function PlayerPage({ params }: PageProps<"/joueur/[id]">) 
             // local selection instead of leaving a stale « non enregistré ».
             key={positionsSignature(profile.positions)}
             teamId={team.id}
+            slots={formation?.slots ?? []}
             memberId={profile.membershipId}
             positions={profile.positions}
             canEdit={canEditPositions}

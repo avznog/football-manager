@@ -107,11 +107,13 @@ export type RetroView = {
 
 /**
  * French names of the posts, shorter than `positionLabelFr` because the form prints one per row. The
- * five codes of the one formation (decision 157); the two `AIL` rows read alike, as the owner wants.
+ * codes of the four formations (decisions 157 and 239); twin rows (two `AIL`, two `LAT`…) read alike, as
+ * the owner wants.
  */
 const POSITION_LABELS_FR: Record<string, string> = {
   GB: "Gardien",
   DC: "Défenseur central",
+  LAT: "Latéral",
   MC: "Milieu",
   AIL: "Ailier",
   AT: "Attaquant",

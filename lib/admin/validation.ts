@@ -2,6 +2,7 @@
  * Validation for the super admin's area (decision 235). Pure, French messages (`CLAUDE.md`).
  */
 
+import { BUILTIN_FORMATIONS, DEFAULT_FORMATION_LABEL } from "@/db/reference";
 import { z } from "zod";
 
 import { passwordSchema } from "@/lib/auth/validation";
@@ -30,6 +31,12 @@ export const adminCreateTeamSchema = z.object({
   slug: slugFieldSchema,
   primaryColor: hexColorSchema.default("#1f6feb"),
   secondaryColor: hexColorSchema.default("#ffffff"),
+  /** One of the four built-ins, by label (decision 239). The default is the 1-2-3-1. */
+  formationLabel: z
+    .enum(BUILTIN_FORMATIONS.map((formation) => formation.label) as [string, ...string[]], {
+      message: "Cette formation n’est pas proposée.",
+    })
+    .default(DEFAULT_FORMATION_LABEL),
 });
 
 export const teamTargetSchema = z.object({ teamId: z.uuid() });

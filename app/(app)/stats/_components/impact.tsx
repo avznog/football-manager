@@ -24,7 +24,21 @@ import { positionGroupLabelFr } from "@/lib/stats/positions";
 
 import { Note, RankedRows } from "./parts";
 
-export function ImpactByPosition({ impact }: { impact: readonly PositionImpact[] }) {
+/**
+ * `shapeGroups`: the groups of the team's current formation (decision 239). A position nobody has
+ * played is shown only if the team's shape has it — so a team that never had a « Latéral » is not
+ * told « Personne n’a encore joué à ce poste » about a post it does not field.
+ */
+export function ImpactByPosition({
+  impact,
+  shapeGroups,
+}: {
+  impact: readonly PositionImpact[];
+  shapeGroups: ReadonlySet<string>;
+}) {
+  const shown = impact.filter(
+    (position) => position.entries.length > 0 || shapeGroups.has(position.group),
+  );
   return (
     <Card
       title="Impact par poste"
@@ -33,7 +47,7 @@ export function ImpactByPosition({ impact }: { impact: readonly PositionImpact[]
       flush
     >
       <div className="divide-y divide-border/60">
-        {impact.map((position) => (
+        {shown.map((position) => (
           <section key={position.group} className="py-2">
             <h4 className="px-4 text-xs font-semibold text-ink-muted uppercase">
               {positionGroupLabelFr(position.group)}

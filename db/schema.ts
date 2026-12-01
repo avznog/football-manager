@@ -25,6 +25,7 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 
@@ -138,6 +139,13 @@ export const teams = pgTable(
      * Its members stop seeing it; the super admin still can, and can bring it back.
      */
     archivedAt: timestamp({ withTimezone: true }),
+    /**
+     * The formation every composition of this team is drawn on (decision 239): one of the built-ins.
+     * Changing it moves the planned compositions of matches not yet played; played ones keep theirs.
+     */
+    formationId: uuid()
+      .notNull()
+      .references((): AnyPgColumn => formations.id),
   },
   (t) => [unique("teams_slug_unique").on(t.slug)],
 );

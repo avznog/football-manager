@@ -24,7 +24,7 @@ import type { SquadRole } from "@/db/schema";
 import { assertCan } from "@/lib/auth/can";
 import { requireActor } from "@/lib/auth/dal";
 import { toFormState, type FormState } from "@/lib/auth/validation";
-import { getTheFormation } from "@/lib/formation/queries";
+import { getTeamFormation } from "@/lib/formation/queries";
 import { loadMatchState } from "@/lib/rating/queries";
 
 import {
@@ -161,12 +161,12 @@ export async function saveLineup(_prev: FormState, formData: FormData): Promise<
   }
 
   /*
-   * The one formation every composition stands on (decision 157). Read here rather than taken from the
-   * form: there is nothing to choose, so a submitted formation id could only be a stale tab or a forged
-   * one. The keys the editor submitted are its `formation_slots.id`s; a key that is not one of them
+   * The team's formation (decision 239). Read here rather than taken from the form: the coach chooses it
+   * in the team's settings, not per composition, so a submitted formation id could only be a stale tab or
+   * a forged one. The keys the editor submitted are its `formation_slots.id`s; a key that is not one of them
    * places nobody.
    */
-  const formation = await getTheFormation();
+  const formation = await getTeamFormation(teamId);
   if (!formation) return { error: "La formation n’a pas été chargée dans la base." };
   const planSlots: PlanSlot[] = formation.slots.map((slot) => ({
     id: slot.id,

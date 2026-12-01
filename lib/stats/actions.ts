@@ -38,7 +38,7 @@ import { assertCan } from "@/lib/auth/can";
 import { requireTeamContext } from "@/lib/auth/dal";
 import { statsFilterOptions } from "@/lib/competition/options";
 import { getTeamCompetitions } from "@/lib/competition/queries";
-import { getTheFormation } from "@/lib/formation/queries";
+import { getTeamFormation } from "@/lib/formation/queries";
 import {
   CONTEXT_PARAM,
   CRITERION_PARAM,
@@ -104,7 +104,7 @@ export async function askSeven(ask: SevenAsk): Promise<SevenAnswerView> {
   const [stats, formation, squadMembers] = await Promise.all([
     // `cache()`d, so this is the page's own read and not a second round trip.
     getSeasonStats(team.id, { competitionId: ask.competitionId }),
-    getTheFormation(),
+    getTeamFormation(team.id),
     getSquad(team.id),
   ]);
 
@@ -170,7 +170,13 @@ export async function askSeven(ask: SevenAsk): Promise<SevenAnswerView> {
    */
   if (ask.seven === "notes") return fallback("notRequested");
 
-  const fingerprint = sevenFingerprint(ask.seven, ask.competitionId, ask.context, candidates);
+  const fingerprint = sevenFingerprint(
+    ask.seven,
+    ask.competitionId,
+    ask.context,
+    candidates,
+    formation.label,
+  );
 
   /* ---- 1. the cache ------------------------------------------------------- */
 

@@ -15,9 +15,12 @@ function member(id: string) {
 }
 
 describe("positionGroupOf", () => {
-  it("reads every wing code as « Ailier » and every back as « Défenseur central »", () => {
+  it("reads every wing code as « Ailier » and every side back as « Latéral »", () => {
     for (const code of ["MG", "MD", "AIL", "AG", "AD"]) expect(positionGroupOf(code)).toBe("AIL");
-    for (const code of ["DG", "DD", "DC"]) expect(positionGroupOf(code)).toBe("DC");
+    // Decision 239: the old catalogue's left and right backs are what « Latéral » now names.
+    for (const code of ["DG", "DD", "LAT"]) expect(positionGroupOf(code)).toBe("LAT");
+    expect(positionGroupOf("DC")).toBe("DC");
+    expect(positionGroupLabelFr("LAT")).toBe("Latéral");
     expect(positionGroupOf("GB")).toBe("GB");
     expect(positionGroupOf("MOC")).toBe("MC");
     expect(positionGroupOf("AT")).toBe("AT");
@@ -151,7 +154,7 @@ describe("impactByPosition", () => {
   const dc = impact.find((position) => position.group === "DC")!;
 
   it("lists every position, in team-sheet order, empty where nobody played", () => {
-    expect(impact.map((position) => position.group)).toEqual(["GB", "DC", "MC", "AIL", "AT"]);
+    expect(impact.map((position) => position.group)).toEqual(["GB", "DC", "LAT", "MC", "AIL", "AT"]);
     expect(impact.find((position) => position.group === "AT")!.entries).toEqual([]);
   });
 

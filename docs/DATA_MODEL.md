@@ -21,7 +21,8 @@ Deleted on logout. Expired rows are pruned lazily.
 ### `teams`
 `id`, `name`, `slug` (unique), `crest_url`, `primary_color`, `secondary_color`, `created_at`,
 `archived_at` (set by the super admin; an archived team drops out of its members' memberships and
-rights, decision 234).
+rights, decision 234), `formation_id` (**not null**, one of the four built-ins; the shape every
+composition of the team is drawn on, chosen by its coach — decision 239).
 
 **The team is the tenant.** Every team-owned row reaches `teams`, every query carries the team in its
 predicate, every mutation goes through `can()` with the team, and game-mode payloads may only name the
@@ -64,8 +65,8 @@ refuse when `uses >= max_uses` or the invite has expired.
 ### `positions` — reference data, never edited by users
 `code` (pk), `label_fr`, `line` (`GB` | `DEF` | `MIL` | `ATT`), `default_x`, `default_y`, `sort`.
 
-The 7-a-side vocabulary is **five codes**: `GB`, `DC`, `MC`, `AIL` (« Ailier », line `MIL`), `AT` —
-the posts of the one formation (decision 157). The table also still holds the seven retired codes
+The 7-a-side vocabulary is **six codes**: `GB`, `DC`, `LAT` (« Latéral », line `DEF`, decision 239),
+`MC`, `AIL` (« Ailier », line `MIL`), `AT` — every post of the four formations a team may play. The table also still holds the seven retired codes
 (`DG`, `DD`, `MG`, `MD`, `MOC`, `AG`, `AD`), because the retired formations' slots reference them; the
 app's vocabulary (`db/reference.ts`) no longer contains them and nothing offers them.
 Coordinates are integers `0..1000` on a vertically-oriented pitch, `y = 0` at our own goal line.
@@ -77,11 +78,16 @@ and any formation containing an `AT` slot matches.
 `id`, `team_id` (**null = built-in template, shared by every team**), `name`, `label`
 (e.g. `1-2-3-1`), `created_by`, `created_at`.
 
-**One formation is offered: the built-in `1-2-3-1`** — GB, DC, DC, AIL, MC, AIL, AT (decision 157). Every
-composition is saved on it; the editor and game mode offer no choice and no way to draw a shape. The six
-other built-ins and any team-drawn rows stay in the table, unoffered, because an old `lineups.formation_id`
-or an old event's slot id may reference them — which is also why game mode and the stats still load
-every formation's slots.
+**Four built-ins are offered, one per team** (decision 239, which reopened the single shape of 157): the
+`1-2-3-1` (GB DC DC AIL MC AIL AT, the default and every existing team's), `1-3-2-1` (GB LAT DC LAT MC MC
+AT), `1-2-2-2` (GB DC DC MC MC AT AT) and `1-3-1-2` (GB LAT DC LAT MC AT AT) — said without the goalkeeper
+on screen, « 3-2-1 ». `teams.formation_id` names the team's; every composition is saved on it and nobody
+draws a shape. Changing it moves the unapplied compositions of matches with an empty log
+(`lib/formation/change.ts`, `remapLineup`); played and started matches keep theirs. The three other
+retired built-ins and any team-drawn rows stay in the table, unoffered, because an old slot id may
+reference them — which is also why game mode and the stats still load every formation's slots.
+A player's `player_positions` rows are kept across a change; only those for a post of the team's
+current shape are shown and used (`wishIsInTeamShape`).
 
 ### `formation_slots`
 `id`, `formation_id`, `position_code`, `x`, `y`, `sort`.
@@ -96,7 +102,9 @@ pas été chargées dans la base » and no composition could be made at all. Bot
 idempotent and insert-only: `db/reference.ts` stays the single source of truth and `seedReference()`
 still owns every later change to a label or a coordinate (decision 141). `0012_single_formation.sql`
 adds `AIL` and rewrites the built-in `1-2-3-1`'s `MG`/`MD` slots to `AIL` in place (same ids), since the
-seeder will not touch slots a composition uses.
+seeder will not touch slots a composition uses. `0018` adds `LAT`, rewrites the never-played `1-3-2-1`,
+`1-2-2-2` and `1-3-1-2` in place into decision 239's shapes (it raises if anything references them), and
+adds `teams.formation_id`, backfilled with the `1-2-3-1`.
 
 ### `player_positions`
 `team_member_id`, `position_code`, `preference` (`primary` | `secondary`).

@@ -83,7 +83,7 @@ import {
   type BestSevenQuery,
 } from "@/lib/stats/best-seven-copy";
 import { matchCount, pendingRatingMatchesNoteFr } from "@/lib/stats/format";
-import { getTheFormation } from "@/lib/formation/queries";
+import { getTeamFormation } from "@/lib/formation/queries";
 import { getSeasonStats } from "@/lib/stats/queries";
 
 import { COMPETITION_PARAM } from "../_components/filters";
@@ -129,7 +129,7 @@ export default async function EquipeTypePage({
     getSeasonStats(team.id, { competitionId }),
     // `cache()`d, and read again inside `askSeven`: the empty state below needs it before the model is
     // ever asked, and the shared formation cannot change between the two reads.
-    getTheFormation(),
+    getTeamFormation(team.id),
   ]);
 
   const query: BestSevenQuery = {

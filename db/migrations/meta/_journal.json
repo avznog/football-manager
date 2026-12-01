@@ -127,6 +127,13 @@
       "when": 1796046460628,
       "tag": "0017_loving_longshot",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796129264270,
+      "tag": "0018_warm_vance_astro",
+      "breakpoints": true
     }
   ]
 }

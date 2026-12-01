@@ -34,7 +34,8 @@ import {
   toPlannedLineup,
 } from "@/lib/composition/queries";
 import { isPlaceable } from "@/lib/composition/squad";
-import { getTheFormation } from "@/lib/formation/queries";
+import { remapLineup } from "@/lib/composition/remap";
+import { getTeamFormation } from "@/lib/formation/queries";
 import type { MatchRow } from "@/lib/match/queries";
 
 export type EditorScreenProps = {
@@ -50,7 +51,7 @@ export async function EditorScreen({ team, match, lineupId, requestedMinute }: E
   const [members, lineups, formation, fielded] = await Promise.all([
     getCompositionMembers(team.id, match.id),
     getMatchLineups(match.id),
-    getTheFormation(),
+    getTeamFormation(team.id),
     getFieldedMemberIds(match.id),
   ]);
 
@@ -187,15 +188,15 @@ export async function EditorScreen({ team, match, lineupId, requestedMinute }: E
       : null;
 
   /*
-   * What the pitch opens with, always on the one formation's slots (decision 157). A plan drawn before
-   * that, on a shape that is no longer offered, is carried over **post by post in store order** — the
-   * keeper stays the keeper, the back two stay at the back — and saving it moves it onto the formation.
-   * Every such plan on production was already a `1-2-3-1`, so this is the theoretical case.
+   * What the pitch opens with, always on the team's formation (decision 239). A plan drawn on another
+   * shape — one the team played before it changed, on a match whose log had already started — is moved
+   * with the same rule a change of formation applies (`remapLineup`): each player at his post where the
+   * new shape has it, the rest back to front. Saving it moves it onto the formation.
    */
   const assignments = target
     ? target.formationId === formation.id
       ? target.assignments
-      : carryOver(target.assignments, target.slots, formation.slots)
+      : remapLineup(target.slots, formation.slots, target.assignments).assignments
     : (prefill?.assignments ?? []);
 
   const editorMembers: EditorMember[] = members.map((member) => ({
@@ -225,25 +226,6 @@ export async function EditorScreen({ team, match, lineupId, requestedMinute }: E
       cancelHref={backHref}
     />,
   );
-}
-
-/**
- * A composition's players moved from one formation's slots to another's, by `sort`: the n-th post of
- * the old shape becomes the n-th post of the new one. Both shapes number their slots goalkeeper first,
- * then back to front (`db/reference.ts`), so the keeper always lands in goal.
- */
-function carryOver(
-  assignments: readonly { slotId: string; memberId: string }[],
-  fromSlots: readonly { id: string; sort: number }[],
-  toSlots: readonly { id: string; sort: number }[],
-): { slotId: string; memberId: string }[] {
-  const from = [...fromSlots].sort((a, b) => a.sort - b.sort);
-  const to = [...toSlots].sort((a, b) => a.sort - b.sort);
-  return assignments.flatMap((assignment) => {
-    const index = from.findIndex((slot) => slot.id === assignment.slotId);
-    const slot = index >= 0 ? to[index] : undefined;
-    return slot ? [{ slotId: slot.id, memberId: assignment.memberId }] : [];
-  });
 }
 
 /** The back link, the title and the match, above whatever state the editor is in. */

@@ -23,7 +23,7 @@
 
 import { useActionState, useState } from "react";
 
-import { PositionPicker } from "@/components/pitch";
+import { type PickerSlot, PositionPicker } from "@/components/pitch";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/field-error";
@@ -43,6 +43,8 @@ import {
 
 export type PositionsEditorProps = {
   teamId: string;
+  /** The team's formation's slots (decision 239): what the picker draws. */
+  slots: readonly PickerSlot[];
   /** `team_members.id` of the player being looked at. */
   memberId: string;
   /** What is stored today. The parent keys this component on it, so a save resets the state. */
@@ -52,6 +54,7 @@ export type PositionsEditorProps = {
 
 export function PositionsEditor({
   teamId,
+  slots,
   memberId,
   positions,
   canEdit,
@@ -74,7 +77,7 @@ export function PositionsEditor({
       >
         {/* `readOnly`, not `disabled`: these positions are not this reader's to change, which is a
             different fact from « a save is in flight » and is what the picker's copy follows. */}
-        <PositionPicker value={saved} onChange={() => {}} readOnly />
+        <PositionPicker slots={slots} value={saved} onChange={() => {}} readOnly />
         {/* Why the pitch is dead, said once, under it — to the player looking at his own card as much
             as to a teammate: the coach sets them, so that is whom to ask. Same styling as the
             editor's own status line. */}
@@ -96,7 +99,7 @@ export function PositionsEditor({
           <input key={code} type="hidden" name="secondary" value={code} />
         ))}
 
-        <PositionPicker value={selection} onChange={setSelection} disabled={pending} />
+        <PositionPicker slots={slots} value={selection} onChange={setSelection} disabled={pending} />
 
         {state?.error ? (
           <p role="alert" className="text-sm text-danger">

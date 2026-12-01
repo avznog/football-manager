@@ -13,13 +13,14 @@ import {
   POSITIONS,
   POSITION_BY_CODE,
   POSITION_CODES,
-  THE_FORMATION,
+  DEFAULT_FORMATION,
   type PositionCode,
   type PositionDefinition,
   DEFAULT_FORMATION_LABEL,
   formationByLabel,
   formationDistribution,
   formationLabelOf,
+  formationShortLabelFr,
   isPositionCode,
   atPositionFr,
   positionLabelFr,
@@ -43,9 +44,16 @@ function definitionOf(code: PositionCode): PositionDefinition {
 }
 
 describe("positions", () => {
-  it("is exactly the five posts the owner named, and nothing more (decision 157)", () => {
+  it("is exactly the posts the owner named, « Latéral » included, and nothing more (157, 239)", () => {
     // Typed out on purpose: this list is the specification, not a mirror of it.
-    expect(POSITIONS.map((position) => position.code)).toEqual(["GB", "DC", "MC", "AIL", "AT"]);
+    expect(POSITIONS.map((position) => position.code)).toEqual([
+      "GB",
+      "DC",
+      "LAT",
+      "MC",
+      "AIL",
+      "AT",
+    ]);
     expect(POSITIONS).toHaveLength(POSITION_CODES.length);
   });
 
@@ -145,11 +153,12 @@ describe("positions", () => {
     expect(Object.keys(POSITION_BY_CODE)).toHaveLength(POSITION_CODES.length);
   });
 
-  it("offers every position as a wish, because the formation fields every one of them", () => {
-    // Decision 158: there is no narrower « preferred » list any more. What made a narrower list
-    // necessary was a vocabulary larger than any one shape; with five codes, every one is a slot of
-    // the one formation, so asking a player for any of them is a question with an answer.
-    const fielded = new Set(THE_FORMATION.slots.map((slot) => slot.positionCode));
+  it("has no position that no formation fields", () => {
+    // Decision 158 made every position a wish; decision 239 keeps that true across the four shapes:
+    // each code is a slot of at least one of them, so no wish is a question without an answer.
+    const fielded = new Set(
+      BUILTIN_FORMATIONS.flatMap((formation) => formation.slots.map((slot) => slot.positionCode)),
+    );
     expect([...fielded].sort()).toEqual([...POSITION_CODES].sort());
   });
 });
@@ -175,18 +184,28 @@ describe("positionRankOf", () => {
 });
 
 describe("the formation", () => {
-  it("is one, the 1-2-3-1, and it is the default (decision 157)", () => {
-    expect(BUILTIN_FORMATIONS).toHaveLength(1);
+  it("is four shapes, the 1-2-3-1 first and the default (decision 239)", () => {
+    expect(BUILTIN_FORMATIONS.map((formation) => formation.label)).toEqual([
+      "1-2-3-1",
+      "1-3-2-1",
+      "1-2-2-2",
+      "1-3-1-2",
+    ]);
     expect(DEFAULT_FORMATION_LABEL).toBe("1-2-3-1");
-    expect(THE_FORMATION.label).toBe(DEFAULT_FORMATION_LABEL);
-    expect(formationByLabel(DEFAULT_FORMATION_LABEL)).toBe(THE_FORMATION);
-    // The retired shapes are rows in the database, not templates here.
-    expect(formationByLabel("1-3-2-1")).toBeUndefined();
+    expect(DEFAULT_FORMATION.label).toBe(DEFAULT_FORMATION_LABEL);
+    expect(formationByLabel(DEFAULT_FORMATION_LABEL)).toBe(DEFAULT_FORMATION);
+    // The other retired shapes are rows in the database, not templates here.
+    expect(formationByLabel("1-3-3-0")).toBeUndefined();
     expect(formationByLabel("4-4-2")).toBeUndefined();
   });
 
+  it("says a shape without its goalkeeper, as the team does", () => {
+    expect(formationShortLabelFr("1-3-2-1")).toBe("3-2-1");
+    expect(formationShortLabelFr("1-2-3-1")).toBe("2-3-1");
+  });
+
   it("is the owner's shape: a keeper, two centre-backs, a winger either side of the centre, a striker", () => {
-    const ordered = [...THE_FORMATION.slots].sort((a, b) => a.sort - b.sort);
+    const ordered = [...DEFAULT_FORMATION.slots].sort((a, b) => a.sort - b.sort);
     expect(ordered.map((slot) => slot.positionCode)).toEqual([
       "GB",
       "DC",
@@ -202,7 +221,7 @@ describe("the formation", () => {
     // The import resolves the two centre-backs and the two wingers by `x`, because their codes are
     // shared. Moving one of these breaks it, so moving one has to be done here on purpose.
     const xOf = (code: PositionCode) =>
-      THE_FORMATION.slots
+      DEFAULT_FORMATION.slots
         .filter((slot) => slot.positionCode === code)
         .map((slot) => slot.x)
         .sort((a, b) => a - b);
