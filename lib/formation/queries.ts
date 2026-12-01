@@ -17,6 +17,9 @@ import { db } from "@/db/client";
 import { BUILTIN_FORMATIONS, formationByLabel } from "@/db/reference";
 import { formationSlots, formations, teams } from "@/db/schema";
 
+/** The handle Drizzle hands to a `db.transaction` callback — or the pool itself. */
+type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 export type FormationSlotRow = {
   id: string;
   positionCode: string;
@@ -97,10 +100,16 @@ export const getSelectableFormations = cache(async (): Promise<FormationRow[]> =
 /** The slots of an arbitrary set of formations, keyed by formation id. */
 export async function getFormationSlots(
   formationIds: readonly string[],
+  /**
+   * The caller's transaction, when it has one. Never let a query inside a transaction take the pool
+   * instead: in production the pool is one connection (`db/client.ts`), so it would wait forever for
+   * the connection the transaction holds — which is exactly how `changeTeamFormation` first hung.
+   */
+  executor: Executor = db,
 ): Promise<Map<string, FormationSlotRow[]>> {
   if (formationIds.length === 0) return new Map();
 
-  const rows = await db
+  const rows = await executor
     .select({
       id: formationSlots.id,
       formationId: formationSlots.formationId,

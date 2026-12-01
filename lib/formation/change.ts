@@ -67,7 +67,11 @@ export async function changeTeamFormation(
     const toMove = plans.filter((plan) => plan.formationId !== formationId);
     if (toMove.length === 0) return { matchesMoved: 0, playersMoved: 0 };
 
-    const fromSlots = await getFormationSlots([...new Set(toMove.map((plan) => plan.formationId))]);
+    // `tx`, not the pool: in production the pool is the one connection this transaction holds.
+    const fromSlots = await getFormationSlots(
+      [...new Set(toMove.map((plan) => plan.formationId))],
+      tx,
+    );
     const assigned = await tx
       .select({
         lineupId: lineupSlots.lineupId,
