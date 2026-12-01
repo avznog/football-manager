@@ -42,8 +42,7 @@ function connect() {
   const sql =
     globalForDb.__sql ??
     postgres(connectionString, {
-      // Serverless functions are short-lived; a small pool avoids exhausting Postgres.
-      max: process.env.NODE_ENV === "production" ? 1 : 5,
+      max: poolMax(process.env.DB_POOL_MAX, process.env.NODE_ENV),
       idle_timeout: 20,
       connect_timeout: 10,
     });
@@ -53,6 +52,21 @@ function connect() {
   }
 
   return { sql, db: drizzle(sql, { schema, casing: "snake_case" }) };
+}
+
+/**
+ * The pool size. `DB_POOL_MAX` when it is a positive integer, else 1 in production and 5 elsewhere.
+ *
+ * The production default of 1 was Vercel's: a serverless function is short-lived and one connection
+ * each keeps Neon from running out. A long-lived container on the VPS serves every request from one
+ * process, where one connection would make them all queue behind each other, so its `.env` sets
+ * `DB_POOL_MAX` (decision 241). Every query inside a transaction must use the transaction's handle,
+ * never the pool, or it can wait for the connection the transaction holds.
+ */
+export function poolMax(raw: string | undefined, nodeEnv: string | undefined): number {
+  const parsed = raw === undefined ? Number.NaN : Number(raw);
+  if (Number.isInteger(parsed) && parsed > 0 && parsed <= 100) return parsed;
+  return nodeEnv === "production" ? 1 : 5;
 }
 
 type Connection = ReturnType<typeof connect>;

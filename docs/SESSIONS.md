@@ -8033,3 +8033,11 @@ Decision **240**: `--archive=tgz` and one in-step retry on both `vercel deploy -
 Hobby plan's 5000-uploads-a-day limit stopped the preview deploy of #289 (fix found by lawyer-crm's session,
 which hit the same limit). Verified the same day: the next preview deploy passed first time, in 11 s, 20
 minutes after the refusal.
+
+## 2026-12-02 — The VPS deploy path (decision 241)
+
+The owner, via lawyer-crm and confirmed here: dev and prod on the OVH VPS, mirroring lawyer-crm.
+`deploy/` (compose, deploy.sh, render-env.sh + test, env.keys), `vps-images.yml`, `vps-deploy.yml`, wired
+into `ci.yml` (dev, `main`) and `release.yml` (prod, tag) behind `VPS_DEPLOY_ENABLED`; a `migrate`
+Dockerfile target and a HEALTHCHECK; `/api/health`; `DB_POOL_MAX` (`poolMax`, tested); CI on postgres:18.7.
+Local smoke test passed (see decision 241). vps-infra keeps our hosts out of Caddy until the DNS switch.

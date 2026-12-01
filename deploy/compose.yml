@@ -1,0 +1,66 @@
+# football-manager on the VPS (decision 241, mirrored from lawyer-crm's ADR 0066): one file for dev
+# and prod, parameterised by deploy/deploy.sh, which CI copies with it to
+# /opt/apps/football-manager-<env>/ and runs there over SSH.
+#
+#   APP_ENV_NAME   prod | dev                                      → project and container names
+#   APP_IMAGE      ghcr.io/avznog/football-manager:<tag>
+#   MIGRATE_IMAGE  ghcr.io/avznog/football-manager-migrate:<tag>
+#   HOST_PORT      3002 (prod) | 3003 (dev)   → 127.0.0.1 only: SSH tunnel until Caddy (vps-infra)
+#
+# `.env` (rendered by CI from the PROD_* / DEV_* secrets, deploy/render-env.sh) holds the runtime
+# variables, DATABASE_URL as football_<env>_app; deploy.sh moves MIGRATE_DATABASE_URL (the owner role)
+# to `migrate.env`. Postgres (`pg-shared`) lives in avznog/vps-infra on the external network `infra`.
+name: football-manager-${APP_ENV_NAME:?prod or dev}
+
+services:
+  app:
+    image: ${APP_IMAGE:?}
+    container_name: football-manager-${APP_ENV_NAME}-app
+    env_file: .env
+    ports:
+      - "127.0.0.1:${HOST_PORT:?}:3000"
+    networks: [infra]
+    restart: unless-stopped
+    mem_limit: 768m
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+      # The image runs as `node` (uid 1000); Next writes its cache here.
+      - /app/.next/cache:size=256m,uid=1000,gid=1000
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  # Run once per deploy, before `up -d app`: `docker compose --profile migrate run --rm migrate`.
+  migrate:
+    profiles: [migrate]
+    image: ${MIGRATE_IMAGE:?}
+    # DATABASE_URL as the owner role only: deploy.sh moves MIGRATE_DATABASE_URL out of .env into this
+    # file, so the app container never holds the owner's password.
+    env_file: migrate.env
+    networks: [infra]
+    restart: "no"
+    mem_limit: 512m
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+networks:
+  infra:
+    external: true
+    # INFRA_NETWORK only for a local smoke test (docs/DEPLOY.md); the VPS uses `infra`.
+    name: ${INFRA_NETWORK:-infra}

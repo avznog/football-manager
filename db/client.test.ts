@@ -73,3 +73,20 @@ describe("the proxies", () => {
     expect(typeof sql.end).toBe("function");
   });
 });
+
+describe("poolMax", () => {
+  it("takes DB_POOL_MAX when it is a sane positive integer (decision 241)", async () => {
+    const { poolMax } = await freshImport();
+    expect(poolMax("10", "production")).toBe(10);
+    expect(poolMax("1", "development")).toBe(1);
+  });
+
+  it("falls back to 1 in production and 5 elsewhere, as on Vercel", async () => {
+    const { poolMax } = await freshImport();
+    expect(poolMax(undefined, "production")).toBe(1);
+    expect(poolMax(undefined, "development")).toBe(5);
+    for (const bad of ["", "0", "-3", "2.5", "ten", "1000"]) {
+      expect(poolMax(bad, "production"), bad).toBe(1);
+    }
+  });
+});

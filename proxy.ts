@@ -32,7 +32,7 @@ import { SESSION_COOKIE } from "@/lib/auth/cookies";
  * loop one trivial change away. Listing it says the route needs no session, which is true: it
  * removes one.
  */
-const PUBLIC_PATHS = ["/connexion", "/rejoindre", "/deconnexion", "/api/dev/trace"];
+const PUBLIC_PATHS = ["/connexion", "/rejoindre", "/deconnexion", "/api/dev/trace", "/api/health"];
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

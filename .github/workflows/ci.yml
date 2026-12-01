@@ -68,7 +68,7 @@ jobs:
           cache: npm
       - run: npm ci
 
-      # The committed SQL, exactly what the end-to-end job just ran against postgres:17 — never
+      # The committed SQL, exactly what the end-to-end job just ran against postgres:18.7 — never
       # `db:push`, and `db:reset` refuses without ALLOW_REMOTE_RESET, which is set nowhere.
       - name: apply committed migrations to the preview database
         env:
@@ -169,3 +169,27 @@ jobs:
           done
           echo "::notice::Deployed ${GITHUB_SHA::7} to preview: $url" \
                "(dev.7orteils.bgonzva.fr is the domain that points at this environment)."
+
+  # The VPS (decision 241): the dev stack follows `main`, as the Vercel preview above does, until the
+  # owner moves the domain. Switched on by the repository variable VPS_DEPLOY_ENABLED=1; with it unset
+  # both jobs are skipped and nothing else changes. After the checks, never on a pull request.
+  vps-images-dev:
+    needs: [checks]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.VPS_DEPLOY_ENABLED == '1'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/vps-images.yml
+    with:
+      tags: dev-${{ github.sha }} dev
+
+  vps-deploy-dev:
+    needs: [vps-images-dev]
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/vps-deploy.yml
+    with:
+      env_name: dev
+      tag: dev-${{ github.sha }}
+    secrets: inherit

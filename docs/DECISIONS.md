@@ -9758,3 +9758,33 @@ runner. **Verified:** the preview deploy of #290's merge went through on its fir
 13:51 UTC — twenty minutes after the refusal at 13:30, not 24 hours. The limit behaves like a rolling
 window over files uploaded (lawyer-crm observed the same), so a refused archive deploy is worth retrying
 after a short wait rather than a day.
+
+## 241 — The app also runs on the owner's VPS, deployed by CI, mirrored from lawyer-crm
+
+**2026-12-02.** The owner asked, through the lawyer-crm session and confirmed here: move football-manager,
+dev and prod, from Vercel + Neon to his OVH VPS, deployed by this repository's CI, the way lawyer-crm dev
+already runs. vps-infra owns the shared layer (network `infra`, `pg-shared` with our two databases and four
+roles, Caddy, the VPS backups). Setup and the secrets table: `docs/DEPLOY.md` « On the VPS ».
+
+- **Mirrored, not reinvented**: `deploy/compose.yml`, `deploy/deploy.sh`, `deploy/render-env.sh` (+ its
+  test), `deploy/env.keys`, `vps-images.yml`, `vps-deploy.yml`, adapted to our names, ports (3002 prod,
+  3003 dev), image user (`node`, uid 1000) and keys. A `migrate` Dockerfile target runs `db/migrate.ts` as
+  the owner role on the VPS before each rollout; the app connects as the app role. `/api/health` (public,
+  `select 1`, 200 or 503) is the container's health check — through Node's `fetch`, since the slim Debian
+  base has neither wget nor curl.
+- **The pool is configurable** (`DB_POOL_MAX`, `poolMax` in `db/client.ts`, tested): production's default of
+  1 was Vercel's, and a long-lived container serving everything from one process must not queue every
+  request behind one connection. Unset, nothing changes on Vercel.
+- **CI tests on `postgres:18.7`**, the VPS's version, instead of 17.
+- **Switched off by default** (`VPS_DEPLOY_ENABLED`), and **alongside** Vercel + Neon, not instead: the
+  domains stay Vercel's until the data is restored on the VPS (lawyer-crm's session does the dump and
+  restore, with a short write freeze) and the owner switches DNS; vps-infra adds the two hosts to Caddy at
+  that moment. Until then the GitHub Actions backup stays the only backup of production.
+- Differences from lawyer-crm: no Sentry build args or secrets, no crons, no `adopt-baseline`, and this
+  repository is **public** — the prefixes still separate dev from prod, and nothing in the path prints a
+  value.
+
+Checked before merging with the local smoke test: a `postgres:18.7` stand-in for `pg-shared` with the owner
+and app roles and vps-infra's grants, both images built, `deploy.sh dev smoke` end to end — migrations
+applied as the owner, the container healthy on a read-only filesystem, `/api/health` ok, `/connexion` 200,
+the app role reading and writing.
