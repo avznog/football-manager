@@ -1,0 +1,73 @@
+# Builds and pushes the two images of one environment to GHCR (decision 241, mirrored from
+# lawyer-crm's ADR 0066). Called by ci.yml (dev, from main) and release.yml (prod, from a v* tag);
+# never triggered on its own.
+#
+#   ghcr.io/avznog/football-manager          Dockerfile target `runner`
+#   ghcr.io/avznog/football-manager-migrate  Dockerfile target `migrate`
+#
+# No build-time secret: decision 075 keeps `next build` free of DATABASE_URL, and nothing else is
+# inlined. The repository is PUBLIC; nothing here prints anything but image names.
+name: vps images
+
+on:
+  workflow_call:
+    inputs:
+      tags:
+        description: "space-separated image tags, the immutable one first (dev-<sha> dev | vX.Y.Z)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    name: build and push
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: image references
+        id: refs
+        env:
+          TAGS: ${{ inputs.tags }}
+        run: |
+          app=''
+          migrate=''
+          for tag in $TAGS; do
+            app="$app${app:+,}ghcr.io/avznog/football-manager:$tag"
+            migrate="$migrate${migrate:+,}ghcr.io/avznog/football-manager-migrate:$tag"
+          done
+          { echo "app=$app"; echo "migrate=$migrate"; } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: app image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: runner
+          push: true
+          tags: ${{ steps.refs.outputs.app }}
+          cache-from: type=gha,scope=runner
+          cache-to: type=gha,mode=max,scope=runner
+          provenance: false
+
+      - name: migrate image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: migrate
+          push: true
+          tags: ${{ steps.refs.outputs.migrate }}
+          cache-from: type=gha,scope=migrate
+          cache-to: type=gha,mode=max,scope=migrate
+          provenance: false

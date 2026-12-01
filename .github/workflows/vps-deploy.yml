@@ -1,0 +1,130 @@
+# Rolls one environment out on the VPS (decision 241, mirrored from lawyer-crm's ADR 0066;
+# docs/DEPLOY.md « On the VPS »).
+# Called by ci.yml (dev) and release.yml (prod) after vps-images.yml; never triggered on its own.
+#
+#   render .env from the <PREFIX>_* repository secrets and variables (deploy/render-env.sh)
+#   → scp compose.yml, deploy.sh, .env to /opt/apps/football-manager-<env>/
+#   → ssh: docker login ghcr.io (this job's GITHUB_TOKEN, in a throwaway DOCKER_CONFIG)
+#          → deploy.sh <env> <tag> (pull, migrate, up -d, wait healthy) → the login is deleted
+#
+# The prefix (DEV_* / PROD_*) is the only separation between dev and prod values, as in lawyer-crm;
+# no `environment:`, which would be created empty, silently, if missing. The repository is PUBLIC, so
+# its Actions logs are: render-env.sh prints key names only, and no step echoes a value.
+# Repository secrets VPS_HOST, VPS_SSH_KEY, VPS_KNOWN_HOSTS (the pinned host key line(s)) and
+# variable/secret VPS_USER (`deploy`).
+name: vps deploy
+
+on:
+  workflow_call:
+    inputs:
+      env_name:
+        description: "dev or prod"
+        required: true
+        type: string
+      tag:
+        description: "the immutable image tag to run (dev-<sha> or vX.Y.Z)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  deploy:
+    name: deploy ${{ inputs.env_name }} (${{ inputs.tag }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One rollout per environment at a time, never cancelled half-way (migrations).
+    concurrency:
+      group: vps-deploy-${{ inputs.env_name }}
+      cancel-in-progress: false
+    env:
+      ENV_NAME: ${{ inputs.env_name }}
+      TAG: ${{ inputs.tag }}
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER || vars.VPS_USER }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: the VPS access must be set
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          missing=
+          [ -n "$VPS_HOST" ] || missing="$missing VPS_HOST"
+          [ -n "$VPS_USER" ] || missing="$missing VPS_USER"
+          [ -n "$VPS_SSH_KEY" ] || missing="$missing VPS_SSH_KEY"
+          [ -n "$VPS_KNOWN_HOSTS" ] || missing="$missing VPS_KNOWN_HOSTS"
+          if [ -n "$missing" ]; then
+            echo "::error::Not set, so $ENV_NAME was not deployed:$missing — docs/DEPLOY.md."
+            exit 1
+          fi
+          case "$ENV_NAME" in dev|prod) ;; *) echo "::error::env_name must be dev or prod"; exit 1 ;; esac
+
+      - name: render .env (${{ inputs.env_name == 'prod' && 'PROD' || 'DEV' }}_* only)
+        env:
+          PREFIX: ${{ inputs.env_name == 'prod' && 'PROD' || 'DEV' }}
+          # Read by the script from the environment, never printed (it prints key names only).
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+          VARS_JSON: ${{ toJSON(vars) }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/deploy"
+          deploy/render-env.sh "$PREFIX" "$RUNNER_TEMP/deploy/.env"
+          for key in DATABASE_URL MIGRATE_DATABASE_URL DB_POOL_MAX; do
+            if ! grep -q "^$key=" "$RUNNER_TEMP/deploy/.env"; then
+              echo "::error::${PREFIX}_$key is not set (secret or variable), so $ENV_NAME was not deployed — docs/DEPLOY.md."
+              exit 1
+            fi
+          done
+
+      - name: ssh key and pinned host key
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/ssh/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+          cat > "$RUNNER_TEMP/ssh/config" <<EOF
+          Host vps
+            HostName $VPS_HOST
+            User $VPS_USER
+            IdentityFile $RUNNER_TEMP/ssh/key
+            IdentitiesOnly yes
+            UserKnownHostsFile $RUNNER_TEMP/ssh/known_hosts
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ConnectTimeout 20
+            ServerAliveInterval 15
+          EOF
+
+      - name: copy compose.yml, deploy.sh and .env
+        run: |
+          dir="/opt/apps/football-manager-$ENV_NAME"
+          ssh -F "$RUNNER_TEMP/ssh/config" vps "test -d $dir"
+          scp -F "$RUNNER_TEMP/ssh/config" -q deploy/compose.yml deploy/deploy.sh "vps:$dir/"
+          # umask on the VPS side too: the .env never exists there with a wider mode.
+          ssh -F "$RUNNER_TEMP/ssh/config" vps "umask 077 && cat > $dir/.env.upload && mv $dir/.env.upload $dir/.env && chmod 755 $dir/deploy.sh" \
+            < "$RUNNER_TEMP/deploy/.env"
+
+      - name: deploy
+        env:
+          # This job's token (packages: read), valid for this run only: nothing long-lived is
+          # stored on the VPS. Sent on stdin, logged in to a throwaway DOCKER_CONFIG.
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          dir="/opt/apps/football-manager-$ENV_NAME"
+          printf '%s\n' "$GHCR_TOKEN" | ssh -F "$RUNNER_TEMP/ssh/config" vps \
+            "set -eu; umask 077; export DOCKER_CONFIG=\$(mktemp -d); trap 'rm -rf \"\$DOCKER_CONFIG\"' EXIT; \
+             if [ -d \$HOME/.docker/cli-plugins ]; then ln -s \$HOME/.docker/cli-plugins \$DOCKER_CONFIG/cli-plugins; fi; \
+             docker login ghcr.io -u '$GHCR_USER' --password-stdin >/dev/null; \
+             cd $dir && ./deploy.sh $ENV_NAME $TAG"
+          echo "::notice::Deployed $TAG to $ENV_NAME on the VPS (127.0.0.1, behind an SSH tunnel until Caddy)."
+
+      - name: clean up
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ssh" "$RUNNER_TEMP/deploy"

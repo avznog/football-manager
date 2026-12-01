@@ -526,7 +526,7 @@ Homebrew service. It is **an addition, not a replacement**. `npm run dev` agains
 Postgres is still the development loop (decisions 016 and 077).
 
 Three things it is good for: checking a production build before pushing, giving a machine with no
-Homebrew a database, and reproducing what CI's `postgres:17` service does.
+Homebrew a database, and reproducing what CI's `postgres:18.7` service does.
 
 ```bash
 npm run docker:db                     # Postgres 17 alone, on 5432, for `npm run dev` on the host
@@ -614,6 +614,47 @@ variable `AGE_RESTORE_TEST_RECIPIENT` is set (a second age key whose private hal
 compares the migration journal and the schema with a fresh migrate of the latest tag, and prints row
 counts only. The trade-off: whoever can read the repository's Actions secrets can then decrypt every
 backup.
+
+## On the VPS
+
+Decision 241, mirrored from lawyer-crm (its ADR 0066). **Alongside Vercel and Neon until the owner moves
+the domains**: until then `7orteils.bgonzva.fr` and `dev.7orteils.bgonzva.fr` are still Vercel's, and the
+VPS stacks are reached only through an SSH tunnel.
+
+- **Shared layer** (repo `avznog/vps-infra`, its own session): the external Docker network `infra`, Postgres
+  `pg-shared` (postgres:18.7, no host port) holding `football_prod` and `football_dev`, each with an owner
+  role (`football_<env>_owner`, runs the migrations) and an app role (`football_<env>_app`, what the app
+  connects as). vps-infra's roles script grants the app role; re-run it after a restore. Caddy and DNS are
+  vps-infra's and the owner's, at the switch.
+- **Images**: `vps-images.yml` builds the Dockerfile's `runner` and `migrate` targets and pushes them to
+  GHCR (`ghcr.io/avznog/football-manager[-migrate]`), tagged `dev-<sha>` + `dev` from `main`, `vX.Y.Z` from
+  a tag.
+- **Rollout**: `vps-deploy.yml` renders `.env` from the `DEV_*` or `PROD_*` repository secrets and variables
+  (`deploy/render-env.sh`, keys in `deploy/env.keys`), copies it with `deploy/compose.yml` and
+  `deploy/deploy.sh` to `/opt/apps/football-manager-<env>/` over SSH as `deploy`, logs Docker in to GHCR with
+  the job's own token in a throwaway config, and runs `deploy.sh <env> <tag>`: pull, migrate as the owner
+  (the migration runs **on** the VPS — a runner cannot reach `pg-shared`), `up -d`, wait for
+  `/api/health`, keep three tags. Ports 127.0.0.1:3002 (prod), 3003 (dev); containers
+  `football-manager-prod-app`, `football-manager-dev-app`.
+- **Switch**: the repository variable `VPS_DEPLOY_ENABLED=1`. Unset, `ci.yml`'s and `release.yml`'s VPS jobs
+  are skipped and nothing else changes.
+- **Rollback**: on the VPS, `cd /opt/apps/football-manager-<env> && ./deploy.sh <env> <previous tag>`.
+
+| Name | Kind | Value |
+|---|---|---|
+| `VPS_DEPLOY_ENABLED` | variable | `1` to deploy |
+| `VPS_HOST`, `VPS_KNOWN_HOSTS` | secrets | the VPS address and its pinned host-key lines |
+| `VPS_SSH_KEY` | secret | this repository's own ed25519 key; its public half in `deploy`'s `authorized_keys` |
+| `VPS_USER` | variable | `deploy` |
+| `DEV_DATABASE_URL`, `PROD_DATABASE_URL` | secrets | `postgres://football_<env>_app:…@pg-shared:5432/football_<env>` |
+| `DEV_MIGRATE_DATABASE_URL`, `PROD_MIGRATE_DATABASE_URL` | secrets | the same with `football_<env>_owner` |
+| `DEV_DB_POOL_MAX`, `PROD_DB_POOL_MAX` | variables | `10`: a long-lived container must not run on Vercel's pool of 1 |
+| `PROD_OPENROUTER_API_KEY` | secret, optional | the équipe type's model |
+
+**A local smoke test** (how decision 241 was checked): a `postgres:18.7` container on a throwaway network
+with the alias `pg-shared` and the two roles, both targets built as `local/football-manager[-migrate]:smoke`,
+then `REGISTRY=local INFRA_NETWORK=<network> HOST_PORT=<port> DEPLOY_SKIP_PULL=1 ./deploy.sh dev smoke` in a
+directory holding the two deploy files and a `.env`.
 
 ## Environment variables, all of them
 

@@ -134,7 +134,7 @@ the page never hydrates, and the suite silently tests the no-JavaScript fallback
 its own fixture team and never touches the demo season (decision 044).
 
 `.github/workflows/checks.yml` holds those checks — one job for typecheck · lint · vitest, and one for
-the browser run on a `postgres:17` service with the committed migrations and a production build. It is
+the browser run on a `postgres:18.7` service with the committed migrations and a production build. It is
 `workflow_call` only and never runs on its own: `ci.yml` calls it for every pull request and every push
 to `main`, and `release.yml` calls it again for a tag, so a tag is tested exactly as the pull request
 was. `ci.yml` then migrates the **preview** database on a `main` push and deploys the preview, and creates

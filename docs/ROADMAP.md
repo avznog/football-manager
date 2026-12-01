@@ -2851,3 +2851,12 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
       demo season.
 - [ ] Not looked at on a 3-2-1: a finished match's recap and retro screens, and game mode after a
       substitution onto a « Latéral ».
+
+## On the VPS — 2026-12-02
+
+- [x] Deploy path mirrored from lawyer-crm, switched off by `VPS_DEPLOY_ENABLED` (decision 241).
+- [ ] Secrets and the CI SSH key; `/opt/apps/football-manager-{dev,prod}` created as `deploy`.
+- [ ] Dev and prod deployed empty and healthy on the VPS.
+- [ ] lawyer-crm's session dumps Neon dev and prod and restores them (short write freeze).
+- [ ] The owner's switch: vps-infra adds the hosts to Caddy, then DNS; then Vercel and Neon retire, and the
+      Actions backup is turned off once a VPS backup has landed.

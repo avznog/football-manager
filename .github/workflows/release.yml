@@ -128,7 +128,7 @@ jobs:
           cache: npm
       - run: npm ci
 
-      # The committed SQL, exactly what the end-to-end job just ran against postgres:17 — never
+      # The committed SQL, exactly what the end-to-end job just ran against postgres:18.7 — never
       # `db:push`, and `db:reset` refuses without ALLOW_REMOTE_RESET, which is set nowhere.
       - name: apply committed migrations to Neon
         env:
@@ -252,6 +252,31 @@ jobs:
   # A tag is a pointer; a release is the thing a human can read (decision 108). Last, so a release
   # page never names a version that failed to migrate or failed to deploy — the same reason 081 put
   # the tag after `migrate`.
+  # The VPS (decision 241): the prod stack gets the tagged version too, migrated by deploy.sh as the
+  # owner role on the VPS (a runner cannot reach pg-shared). Alongside Vercel until the owner moves
+  # the domain, and not a condition of the GitHub release: the live site is still Vercel's. Switched
+  # on by the repository variable VPS_DEPLOY_ENABLED=1.
+  vps-images-prod:
+    needs: [checks]
+    if: vars.VPS_DEPLOY_ENABLED == '1'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/vps-images.yml
+    with:
+      tags: ${{ github.ref_name }}
+
+  vps-deploy-prod:
+    needs: [vps-images-prod]
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/vps-deploy.yml
+    with:
+      env_name: prod
+      tag: ${{ github.ref_name }}
+    secrets: inherit
+
   release:
     name: publish the GitHub release
     needs: [gate, deploy-production]

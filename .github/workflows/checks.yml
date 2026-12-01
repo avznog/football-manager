@@ -6,7 +6,7 @@
 # every pull request and every push to `main`, and `release.yml` calls it again for the tag.
 #
 # It lives apart from its callers because there are now two of them. The alternative was forty lines
-# of `postgres:17` service configuration copied into each, and two copies of a service definition
+# of Postgres service configuration copied into each, and two copies of a service definition
 # drift: one gets a new environment variable, the other keeps passing while testing something else.
 #
 # Beware when adding anything conditional here: inside a reusable workflow, `github.event_name` is
@@ -45,7 +45,10 @@ jobs:
 
     services:
       postgres:
-        image: postgres:17
+        # The exact version the VPS's pg-shared runs, and the major Neon serves (18.7 on 2026-12-01).
+        # It was 17 until decision 241; PG 18 reports a RESTRICT violation as 23001 rather than 23503,
+        # which nothing here reads, but the suite should meet the server it ships to.
+        image: postgres:18.7
         env:
           POSTGRES_USER: football
           POSTGRES_PASSWORD: football
