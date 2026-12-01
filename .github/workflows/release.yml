@@ -210,7 +210,17 @@ jobs:
       # it is not waiting for a push to some branch.
       - name: deploy
         run: |
-          url=$(vercel deploy --prebuilt --prod)
+          # `--archive=tgz`: the whole prebuilt tree goes up as one archive, which Vercel counts as one
+          # upload. File by file it is thousands, and the Hobby plan stops every deploy for 24 h after 5000 a
+          # day (« api-upload-free », hit on 2026-12-01 here and in lawyer-crm, which found this fix). One
+          # retry of this step only — the build output is already there — for the « fetch failed » the CLI
+          # has thrown after a finished upload; with the archive a retry costs one upload, not thousands.
+          for attempt in 1 2; do
+            if url=$(vercel deploy --prebuilt --prod --archive=tgz); then break; fi
+            if [ "$attempt" = 2 ]; then exit 1; fi
+            echo "::warning::vercel deploy failed (attempt $attempt), retrying in 30 s."
+            sleep 30
+          done
           echo "::notice::Deployed $GITHUB_REF_NAME to production: $url"
 
       # A green deploy does not prove the app works — `DATABASE_URL` is scoped per environment in
