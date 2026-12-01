@@ -8031,4 +8031,5 @@ build output that `npm run lint` reports as 5 errors locally; CI never sees it.
 
 Decision **240**: `--archive=tgz` and one in-step retry on both `vercel deploy --prebuilt` calls, after the
 Hobby plan's 5000-uploads-a-day limit stopped the preview deploy of #289 (fix found by lawyer-crm's session,
-which hit the same limit). Not yet observed working: Vercel refuses every deploy until the quota resets.
+which hit the same limit). Verified the same day: the next preview deploy passed first time, in 11 s, 20
+minutes after the refusal.

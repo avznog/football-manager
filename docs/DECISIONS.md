@@ -9754,5 +9754,7 @@ same day and found the fix: `--archive=tgz`, which sends the tree as one archive
 
 Both deploy steps (`ci.yml` preview, `release.yml` production) now pass `--archive=tgz` and retry the
 `vercel deploy` command once after 30 s — only that command, since the build output is already on the
-runner. A spent quota is not something either fixes: it is a 24-hour wait. Unverified until the first
-deploy after the quota resets, because no deploy can run before then.
+runner. **Verified:** the preview deploy of #290's merge went through on its first attempt, in 11 s, at
+13:51 UTC — twenty minutes after the refusal at 13:30, not 24 hours. The limit behaves like a rolling
+window over files uploaded (lawyer-crm observed the same), so a refused archive deploy is worth retrying
+after a short wait rather than a day.
