@@ -2838,3 +2838,16 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
 - [ ] The « Mode administrateur » banner is not shown in game mode (`app/(jeu)` has its own layout).
 - [ ] **Release.** The info-radarlocal jobs run the latest tag's code: until a release carries #283
       they read every team, so no second team in production before it.
+
+## A formation per team — 2026-12-01
+
+- [x] **Four shapes, chosen by the coach** (decision 239): 2-3-1 (default, every existing team), 3-2-1,
+      2-2-2, 3-1-2; « Latéral » added; migration 0018 replayed on a copy of production with nothing moved.
+- [x] Upcoming compositions follow a change (`remapLineup`); played and started matches keep theirs.
+- [x] The super admin picks the shape when creating a team.
+- [x] `e2e/formation.spec.ts`: a planned seven follows a switch to 3-2-1; another team stays on 2-3-1.
+- [x] Looked at on a 3-2-1, 390 px: the Formation card (light, dark), the composition editor, the wishes
+      picker as coach and as player side by side, game mode before the kick-off, the équipe type on the
+      demo season.
+- [ ] Not looked at on a 3-2-1: a finished match's recap and retro screens, and game mode after a
+      substitution onto a « Latéral ».

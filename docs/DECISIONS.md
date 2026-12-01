@@ -9690,3 +9690,56 @@ What differs from lawyer-crm, and why:
 
 Neon's point-in-time restore remains the first line of recovery; this is the second, outside Neon.
 The restore test is opt-in (`AGE_RESTORE_TEST_RECIPIENT`), as in lawyer-crm, for the same trade-off.
+
+## 239 — A formation per team, among four, and a « Latéral »
+
+**2026-12-01** · accepted · supersedes the « one formation » half of decision **157** (keeps « nobody
+draws a shape ») · migration `0018_warm_vance_astro.sql`
+
+The owner, now that the app has several teams: « I need to be able to change it per team. And the
+current teams must not be changed. … for a 3-2-1 formation: one DC, two lateral defenders, two middle
+and one BU. » His answers: the shapes **2-3-1, 3-2-1, 2-2-2, 3-1-2** (said without the goalkeeper);
+**one « Latéral »** for both side backs, as « Ailier » is one for both wings; **the coach** changes it,
+the super admin picks it at creation; **planned compositions of unplayed matches follow**.
+
+### What it is
+
+- `LAT` « Latéral », line `DEF`. `BUILTIN_FORMATIONS` holds four templates; `DEFAULT_FORMATION` is the
+  1-2-3-1; `formationShortLabelFr` prints « 3-2-1 » for `1-3-2-1`.
+- `teams.formation_id`, not null, backfilled with the 1-2-3-1 for every existing team. `getTeamFormation`
+  replaces `getTheFormation` everywhere a shape is drawn: the composition editor and `saveLineup`,
+  game mode's composer, the wishes picker, the équipe type and its Server Action.
+- **Changing it** (`setTeamFormation`, `team:update`, only the four built-ins): in one transaction the
+  team's formation, and every unapplied composition of a match still `scheduled` **with an empty log**
+  moved with `remapLineup` — the keeper stays in goal, each player keeps his post where the new shape has
+  it (twins in `sort` order), the rest fill the remaining posts back to front, so a full seven stays a
+  full seven. A match whose game mode already opened has its starting seven in the append-only log on
+  the old slots, so it keeps its shape entirely rather than ending up half on each. The editor opening a
+  plan on another shape uses the same rule. A « Formation » card on `/equipe` (coach) draws the four, and
+  says before confirming how many upcoming matches follow and that played ones do not.
+
+### What happens to the stats — the owner's question
+
+Nothing played moves: the log, `match_player_stats` and `match_player_positions` keep the slots each
+match was played on. Per-position figures group by post across shapes (a DC is a DC in 2-3-1 or 3-2-1);
+« Latéral » is a sixth group (`DG`/`DD`, never used on production, now map to it rather than to DC). The
+« Impact par poste » card shows an empty post only if the team's shape has it, so a team that never
+fielded a Latéral is not told nobody played there. The équipe type is drawn on the team's current shape;
+a Latéral is judged like a defender, on what the team concedes while he holds the post. Its légende
+keys gain a `LAT` pair that is zero in every other shape's cells, so the 1-2-3-1's sevens come out as
+before, and its cache key adds the formation only when it is not the 1-2-3-1, so stored answers stay
+valid. A player's wishes are kept across a change; only those for a post of the current shape are
+shown or used (`wishIsInTeamShape`), and saving the picker never deletes the others.
+
+### Why the three shapes are rewritten in place
+
+Their labels were three retired built-ins' (`1-3-2-1`, `1-2-2-2`, `1-3-1-2`), and the seeder identifies a
+built-in by label. Production was checked read-only first: 43 compositions and every slot id in the log
+on the 1-2-3-1, none on the retired rows; the migration also raises if any reference exists. Replayed on a
+fresh copy of production: stats, position cache, compositions, the 1-2-3-1's slots, the event count and
+the wishes identical before and after.
+
+### Scripts
+
+`push-match-to-old-app.mts` refuses a match played on any shape but the 1-2-3-1 — the old app knows only
+the 2-3-1. 7orteils stays on it, so the CI job is unaffected.
