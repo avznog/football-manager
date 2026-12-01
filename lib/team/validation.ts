@@ -103,3 +103,6 @@ export function slugify(name: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 50);
 }
+
+/** The team's formation (decision 239): the built-in's id, checked against the four by the action. */
+export const setTeamFormationSchema = z.object({ teamId: z.uuid(), formationId: z.uuid() });

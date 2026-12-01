@@ -3,22 +3,29 @@ import { Card } from "@/components/ui/card";
 import { PageContainer } from "@/components/ui/page-container";
 import { requireTeamContext } from "@/lib/auth/dal";
 import { getTeamCompetitions } from "@/lib/competition/queries";
+import { countMatchesFollowingShape } from "@/lib/formation/change";
+import { getSelectableFormations, getTeamFormation } from "@/lib/formation/queries";
 import { invitesReadOnlyFr, staffCardFr } from "@/lib/team/labels";
 import { getActiveInvites, getSquad } from "@/lib/team/queries";
 import { CompetitionManager } from "./competition-manager";
 import { InviteManager } from "./invite-manager";
 import { MemberRow } from "./member-row";
+import { FormationSettings } from "./formation-settings";
 import { TeamSettings } from "./team-settings";
 
 export const metadata = { title: "Équipe" };
 
 export default async function TeamPage() {
   const { team } = await requireTeamContext();
-  const [squad, activeInvites, competitions] = await Promise.all([
-    getSquad(team.id),
-    team.isCoach ? getActiveInvites(team.id) : Promise.resolve([]),
-    team.isCoach ? getTeamCompetitions(team.id) : Promise.resolve([]),
-  ]);
+  const [squad, activeInvites, competitions, formation, formations, upcomingMatches] =
+    await Promise.all([
+      getSquad(team.id),
+      team.isCoach ? getActiveInvites(team.id) : Promise.resolve([]),
+      team.isCoach ? getTeamCompetitions(team.id) : Promise.resolve([]),
+      getTeamFormation(team.id),
+      team.isCoach ? getSelectableFormations() : Promise.resolve([]),
+      team.isCoach ? countMatchesFollowingShape(team.id) : Promise.resolve(0),
+    ]);
 
   const players = squad.filter((member) => member.isPlayer);
   const staff = squad.filter((member) => !member.isPlayer);
@@ -104,6 +111,14 @@ export default async function TeamPage() {
         <div className="space-y-6 lg:col-start-2 lg:row-span-3 lg:row-start-2">
           <InviteManager teamId={team.id} invites={activeInvites} />
           <CompetitionManager teamId={team.id} competitions={competitions} />
+          {formation ? (
+            <FormationSettings
+              teamId={team.id}
+              currentId={formation.id}
+              options={formations}
+              upcomingMatches={upcomingMatches}
+            />
+          ) : null}
           <TeamSettings
             teamId={team.id}
             name={team.name}

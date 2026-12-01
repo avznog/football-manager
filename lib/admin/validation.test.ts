@@ -22,13 +22,22 @@ describe("slugFieldSchema", () => {
 });
 
 describe("adminCreateTeamSchema", () => {
-  it("defaults the colours, like the team settings do", () => {
+  it("defaults the colours, like the team settings do, and the formation to the 1-2-3-1", () => {
     expect(adminCreateTeamSchema.parse({ name: "FC des Deux-Ponts", slug: "" })).toEqual({
       name: "FC des Deux-Ponts",
       slug: undefined,
       primaryColor: "#1f6feb",
       secondaryColor: "#ffffff",
+      formationLabel: "1-2-3-1",
     });
+  });
+
+  it("takes one of the four shapes and refuses any other (decision 239)", () => {
+    const base = { name: "FC des Deux-Ponts", slug: "" };
+    expect(adminCreateTeamSchema.parse({ ...base, formationLabel: "1-3-2-1" }).formationLabel).toBe(
+      "1-3-2-1",
+    );
+    expect(adminCreateTeamSchema.safeParse({ ...base, formationLabel: "1-3-3-0" }).success).toBe(false);
   });
 
   it("refuses a colour that is not #rrggbb", () => {

@@ -55,15 +55,16 @@ export async function createTeamAsAdmin(
     slug: formData.get("slug") ?? "",
     primaryColor: formData.get("primaryColor") || undefined,
     secondaryColor: formData.get("secondaryColor") || undefined,
+    formationLabel: formData.get("formationLabel") || undefined,
   });
   if (!parsed.success) return toFormState(parsed.error);
-  const { name, slug: typedSlug, primaryColor, secondaryColor } = parsed.data;
+  const { name, slug: typedSlug, primaryColor, secondaryColor, formationLabel } = parsed.data;
 
   const result = await db.transaction(async (tx) => {
     if (typedSlug && (await isSlugTaken(tx, typedSlug))) return null;
     const slug = typedSlug ?? (await uniqueSlug(tx, slugify(name)));
 
-    const team = await insertTeam(tx, { name, slug, primaryColor, secondaryColor });
+    const team = await insertTeam(tx, { name, slug, primaryColor, secondaryColor, formationLabel });
     const code = await mintInvite(tx, {
       teamId: team.id,
       role: "coach",
