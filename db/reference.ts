@@ -1,5 +1,5 @@
 /**
- * Reference data: the seven-a-side position vocabulary and the one formation the team plays.
+ * Reference data: the seven-a-side position vocabulary and the four formations a team may play.
  *
  * This is the typed source of truth that `db/seed.ts` inserts into `positions`, `formations`
  * (with `teamId = null`, i.e. shared by every team) and `formation_slots`. It is deliberately a
@@ -43,9 +43,10 @@ import type { PositionLine } from "@/db/schema";
 /* -------------------------------------------------------------------------- */
 
 /**
- * The whole seven-a-side vocabulary, and nothing else: **the five posts of the one formation the
- * team plays** (decision 157). This list is closed: a player's preferences reference these codes,
- * which is what makes "Julien wants to play AT" meaningful (decision 005).
+ * The whole seven-a-side vocabulary, and nothing else: **every post of the four formations a team may
+ * play** (decisions 157 and 239). This list is closed: a player's preferences reference these codes,
+ * which is what makes "Julien wants to play AT" meaningful (decision 005). Decision 239 added `LAT`,
+ * the side defenders of a back three; a team's own picker offers only the posts of its formation.
  *
  * It used to be eleven codes — left and right defenders, left and right midfielders, a `MOC`, two
  * wingers on the attacking line — because the editor let a coach draw any shape and every shape
@@ -62,7 +63,7 @@ import type { PositionLine } from "@/db/schema";
  * (`PREFERRED_POSITION_CODES`, decisions 141 and 142); with five codes there is nothing left to narrow,
  * so every position is a wish and the two lists are one (decision 158).
  */
-export const POSITION_CODES = ["GB", "DC", "MC", "AIL", "AT"] as const;
+export const POSITION_CODES = ["GB", "DC", "LAT", "MC", "AIL", "AT"] as const;
 
 export type PositionCode = (typeof POSITION_CODES)[number];
 
@@ -95,9 +96,11 @@ export type PositionDefinition = {
 export const POSITIONS: readonly PositionDefinition[] = [
   { code: "GB", labelFr: "Gardien de but", line: "GB", defaultX: 500, defaultY: 60, sort: 1 },
   { code: "DC", labelFr: "Défenseur central", line: "DEF", defaultX: 500, defaultY: 250, sort: 2 },
-  { code: "MC", labelFr: "Milieu central", line: "MIL", defaultX: 500, defaultY: 500, sort: 3 },
-  { code: "AIL", labelFr: "Ailier", line: "MIL", defaultX: 180, defaultY: 520, sort: 4 },
-  { code: "AT", labelFr: "Attaquant", line: "ATT", defaultX: 500, defaultY: 850, sort: 5 },
+  // Decision 239: the side defenders of a back three, left and right not told apart, like `AIL`.
+  { code: "LAT", labelFr: "Latéral", line: "DEF", defaultX: 160, defaultY: 280, sort: 3 },
+  { code: "MC", labelFr: "Milieu central", line: "MIL", defaultX: 500, defaultY: 500, sort: 4 },
+  { code: "AIL", labelFr: "Ailier", line: "MIL", defaultX: 180, defaultY: 520, sort: 5 },
+  { code: "AT", labelFr: "Attaquant", line: "ATT", defaultX: 500, defaultY: 850, sort: 6 },
 ];
 
 /**
@@ -193,14 +196,14 @@ export type FormationTemplate = {
 };
 
 /**
- * The built-in templates (`formations.team_id = null`, shared by every team) — **one of them**, and
- * that is the rule rather than a starting point (decision 157). The coach no longer picks a shape nor
- * draws one: every composition, every game-mode pitch and the équipe type stand on this `1-2-3-1`.
+ * The built-in templates (`formations.team_id = null`, shared by every team): the four shapes a team
+ * may play (decision 239, which reopened the choice decision 157 had closed). Nobody draws one. The
+ * first is the default and the one every team stood on before; `teams.formation_id` says which a team
+ * plays, and every composition, game-mode pitch and équipe type of that team stands on it.
  *
- * The six other templates the app used to ship (`1-3-2-1`, `1-3-1-2`, `1-2-2-2`, `1-1-3-2`, `1-3-3-0`,
- * `1-2-1-3`) still exist as rows — `0009_seed_formations.sql` writes them on a fresh database, and an
- * old `lineups.formation_id` may point at one — but they are not listed here, so the seeder no longer
- * maintains them and nothing in the app offers them.
+ * Three other retired templates (`1-1-3-2`, `1-3-3-0`, `1-2-1-3`) still exist as rows —
+ * `0009_seed_formations.sql` writes them on a fresh database — but they are not listed here, so the
+ * seeder does not maintain them and nothing in the app offers them.
  *
  * The two side slots of the midfield line were `MG` and `MD`; they are both `AIL` now, at the same
  * coordinates, rewritten in place by the migration that introduced the code so that every match
@@ -223,6 +226,52 @@ export const BUILTIN_FORMATIONS: readonly FormationTemplate[] = [
       { positionCode: "MC", x: 500, y: 500, sort: 5 },
       { positionCode: "AIL", x: 840, y: 520, sort: 6 },
       { positionCode: "AT", x: 500, y: 830, sort: 7 },
+    ],
+  },
+  /*
+   * The three below are decision 239's. Each is a retired built-in's row rewritten in place by its
+   * migration (same label, same ids), which production had never played on.
+   */
+  {
+    name: "Défense à trois 1-3-2-1",
+    label: "1-3-2-1",
+    descriptionFr: "Un défenseur central entre deux latéraux, deux milieux centraux, et un attaquant.",
+    slots: [
+      { positionCode: "GB", x: 500, y: 60, sort: 1 },
+      { positionCode: "LAT", x: 160, y: 280, sort: 2 },
+      { positionCode: "DC", x: 500, y: 240, sort: 3 },
+      { positionCode: "LAT", x: 840, y: 280, sort: 4 },
+      { positionCode: "MC", x: 330, y: 520, sort: 5 },
+      { positionCode: "MC", x: 670, y: 520, sort: 6 },
+      { positionCode: "AT", x: 500, y: 830, sort: 7 },
+    ],
+  },
+  {
+    name: "Deux attaquants 1-2-2-2",
+    label: "1-2-2-2",
+    descriptionFr: "Deux défenseurs centraux, deux milieux centraux, et deux attaquants.",
+    slots: [
+      { positionCode: "GB", x: 500, y: 60, sort: 1 },
+      { positionCode: "DC", x: 330, y: 240, sort: 2 },
+      { positionCode: "DC", x: 670, y: 240, sort: 3 },
+      { positionCode: "MC", x: 330, y: 520, sort: 4 },
+      { positionCode: "MC", x: 670, y: 520, sort: 5 },
+      { positionCode: "AT", x: 330, y: 820, sort: 6 },
+      { positionCode: "AT", x: 670, y: 820, sort: 7 },
+    ],
+  },
+  {
+    name: "Défense à trois 1-3-1-2",
+    label: "1-3-1-2",
+    descriptionFr: "Un défenseur central entre deux latéraux, un milieu central, et deux attaquants.",
+    slots: [
+      { positionCode: "GB", x: 500, y: 60, sort: 1 },
+      { positionCode: "LAT", x: 160, y: 280, sort: 2 },
+      { positionCode: "DC", x: 500, y: 240, sort: 3 },
+      { positionCode: "LAT", x: 840, y: 280, sort: 4 },
+      { positionCode: "MC", x: 500, y: 520, sort: 5 },
+      { positionCode: "AT", x: 330, y: 820, sort: 6 },
+      { positionCode: "AT", x: 670, y: 820, sort: 7 },
     ],
   },
 ];
@@ -255,8 +304,20 @@ export function formationByLabel(label: string): FormationTemplate | undefined {
   return BUILTIN_FORMATIONS.find((formation) => formation.label === label);
 }
 
-/** The label of the one formation every composition stands on (decision 157). */
+/**
+ * The label of the formation a team plays until its coach picks another (decision 239): the 1-2-3-1
+ * every team stood on while it was the only one (decision 157), and every existing team still does.
+ */
 export const DEFAULT_FORMATION_LABEL = "1-2-3-1";
 
-/** The one formation's template. `BUILTIN_FORMATIONS` holds exactly it. */
-export const THE_FORMATION: FormationTemplate = BUILTIN_FORMATIONS[0];
+/** The default formation's template, `BUILTIN_FORMATIONS[0]`. */
+export const DEFAULT_FORMATION: FormationTemplate = BUILTIN_FORMATIONS[0];
+
+/**
+ * A formation's label as the team says it: without the goalkeeper. « 3-2-1 » for `1-3-2-1`, which is
+ * how the owner names them; the stored label keeps the leading `1` because `formationLabelOf` reads
+ * every line off the slots, the goalkeeper's included.
+ */
+export function formationShortLabelFr(label: string): string {
+  return label.startsWith("1-") ? label.slice(2) : label;
+}

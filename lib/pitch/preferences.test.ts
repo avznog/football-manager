@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { THE_FORMATION, positionLabelFr } from "@/db/reference";
+import { DEFAULT_FORMATION, positionLabelFr } from "@/db/reference";
 
 import {
   type PositionSelection,
@@ -79,7 +79,7 @@ describe("preferenceLabelFr", () => {
 });
 
 describe("pickerTargets", () => {
-  const targets = pickerTargets(THE_FORMATION.slots, positionLabelFr);
+  const targets = pickerTargets(DEFAULT_FORMATION.slots, positionLabelFr);
 
   it("draws the seven slots of the 1-2-3-1, not the five codes", () => {
     expect(targets).toHaveLength(7);

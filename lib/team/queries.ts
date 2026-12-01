@@ -14,6 +14,7 @@ import { injuries, invites, playerPositions, teamMembers, teams, users } from "@
 import type { TeamRole } from "@/db/schema";
 import type { PositionPreference } from "@/lib/pitch/preferences";
 import { type PreferredPosition, sortPreferredPositions } from "@/lib/player/positions";
+import { wishIsInTeamShape } from "@/lib/player/wish-in-shape";
 
 export type SquadMember = {
   membershipId: string;
@@ -85,7 +86,9 @@ export const getSquad = cache(async (teamId: string): Promise<SquadMember[]> => 
     })
     .from(playerPositions)
     .innerJoin(teamMembers, eq(teamMembers.id, playerPositions.teamMemberId))
-    .where(and(eq(teamMembers.teamId, teamId), isNull(teamMembers.leftAt)));
+    .where(
+      and(eq(teamMembers.teamId, teamId), isNull(teamMembers.leftAt), wishIsInTeamShape),
+    );
 
   const positionsByMember = new Map<string, PreferredPosition[]>();
   for (const row of positionRows) {

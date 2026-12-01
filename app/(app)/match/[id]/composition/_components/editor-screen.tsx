@@ -34,7 +34,7 @@ import {
   toPlannedLineup,
 } from "@/lib/composition/queries";
 import { isPlaceable } from "@/lib/composition/squad";
-import { getTheFormation } from "@/lib/formation/queries";
+import { getTeamFormation } from "@/lib/formation/queries";
 import type { MatchRow } from "@/lib/match/queries";
 
 export type EditorScreenProps = {
@@ -50,7 +50,7 @@ export async function EditorScreen({ team, match, lineupId, requestedMinute }: E
   const [members, lineups, formation, fielded] = await Promise.all([
     getCompositionMembers(team.id, match.id),
     getMatchLineups(match.id),
-    getTheFormation(),
+    getTeamFormation(team.id),
     getFieldedMemberIds(match.id),
   ]);
 

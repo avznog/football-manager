@@ -13,6 +13,8 @@
  * match's means to everybody at once or to nobody, so there is one answer and this page prints it.
  */
 
+import { getTeamFormation } from "@/lib/formation/queries";
+import { positionGroupOf } from "@/lib/stats/positions";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -79,7 +81,13 @@ export default async function StatsPage({ searchParams }: PageProps<"/stats">) {
     sort: isPlayerSortKey(sortValue) ? sortValue : DEFAULT_SORT,
   };
 
-  const stats = await getSeasonStats(team.id, { competitionId: query.competitionId });
+  const [stats, formation] = await Promise.all([
+    getSeasonStats(team.id, { competitionId: query.competitionId }),
+    getTeamFormation(team.id),
+  ]);
+  const shapeGroups = new Set(
+    (formation?.slots ?? []).flatMap((slot) => positionGroupOf(slot.positionCode) ?? []),
+  );
 
   // The coach's own word for it, lowercased into the sentence — « Saison en cours, championnat D3 ».
   const filterLabel = competitionLabelOf(competitions, query.competitionId);
@@ -115,7 +123,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/stats">) {
           }
         />
       ) : (
-        <SeasonCards query={query} stats={stats} />
+        <SeasonCards query={query} stats={stats} shapeGroups={shapeGroups} />
       )}
     </PageContainer>
   );
@@ -125,9 +133,12 @@ export default async function StatsPage({ searchParams }: PageProps<"/stats">) {
 function SeasonCards({
   query,
   stats,
+  shapeGroups,
 }: {
   query: StatsQuery;
   stats: Awaited<ReturnType<typeof getSeasonStats>>;
+  /** The position groups of the team's formation: which empty posts are still worth a row. */
+  shapeGroups: ReadonlySet<string>;
 }) {
   /**
    * A filter that excludes every match leaves nothing to show. Saying that once beats stacking a
@@ -317,7 +328,7 @@ function SeasonCards({
       </Section>
 
       <Section title="Impact par poste" single>
-        <ImpactByPosition impact={stats.impact} />
+        <ImpactByPosition impact={stats.impact} shapeGroups={shapeGroups} />
       </Section>
 
       <Section title="Notes" single>

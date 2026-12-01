@@ -207,7 +207,9 @@ export function scoringKey(ratePer60: number | null): number {
 }
 
 /** Légende: the order the cahier fills the posts in. */
-const LEGEND_ORDER: readonly PositionGroup[] = ["AT", "AIL", "MC", "DC", "GB"];
+// `LAT` (decision 239) is a pair of keys that is 0 in every cell of a shape without a Latéral, so the
+// order the other shapes' sevens come out in is exactly what it was before it existed.
+const LEGEND_ORDER: readonly PositionGroup[] = ["AT", "AIL", "MC", "DC", "LAT", "GB"];
 
 /** Within this much of the keepers' average, a keeper is not « worse » than it (float noise). */
 const KEEPER_EPSILON = 1e-9;
@@ -457,6 +459,8 @@ export function buildCells(
   /** AIL: the team's goals at AIL. DC: the goals conceded at DC. Both per minute there, both shrunk. */
   const wingerRate = fitGroupRate(candidates, "AIL", (season) => season.goalsFor);
   const centreBackRate = fitGroupRate(candidates, "DC", (season) => season.goalsAgainst);
+  // A Latéral is judged as a defender: what the team concedes while he holds the post (decision 239).
+  const fullBackRate = fitGroupRate(candidates, "LAT", (season) => season.goalsAgainst);
 
   const keyIndex = (group: PositionGroup) => LEGEND_ORDER.indexOf(group) * 2;
   const cells = candidates.map((candidate) =>
@@ -511,6 +515,15 @@ export function buildCells(
           adjusted: rate,
           observed: observedCount(season?.goalsFor ?? 0, season?.minutes ?? 0),
           key: rate ?? 0,
+        };
+      }
+      case "LAT": {
+        const rate = fullBackRate(candidate);
+        return {
+          figure: "outfieldConceded",
+          adjusted: rate,
+          observed: observedCount(season?.goalsAgainst ?? 0, season?.minutes ?? 0),
+          key: -(rate ?? 0),
         };
       }
       case "DC": {

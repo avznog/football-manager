@@ -30,7 +30,7 @@
  * and a phone screen in direct sunlight.
  */
 
-import { THE_FORMATION, positionLabelFr } from "@/db/reference";
+import { type PositionCode, isPositionCode, positionLabelFr } from "@/db/reference";
 import { cn } from "@/components/ui/cn";
 import {
   type PositionPreference,
@@ -48,7 +48,15 @@ import { fromSelection, positionsSummaryFr } from "@/lib/player/positions";
 import { Pitch, PitchPoint } from "./Pitch";
 import { DISC_SIZES } from "./sizes";
 
+/** One slot of the team's formation, as the picker draws it. */
+export type PickerSlot = { positionCode: string; x: number; y: number; sort: number };
+
 export type PositionPickerProps = {
+  /**
+   * The seven slots of the team's formation (decision 239). Slots sharing a code are one wish, as the
+   * two `DC` and the two `AIL` of the 1-2-3-1 always were (decision 173).
+   */
+  slots: readonly PickerSlot[];
   /** Current wishes, keyed by position code. A missing key means « pas son poste ». */
   value: PositionSelection;
   /** Called with the complete next selection. Persisting it is the caller's job. */
@@ -74,8 +82,17 @@ export type PositionPickerProps = {
 /** 48 px: above the 44 px minimum tap target, and the size the coordinates are spaced for. */
 const TARGET = DISC_SIZES.md;
 
-/** The seven discs, computed once: the formation is a constant. */
-const TARGETS = pickerTargets(THE_FORMATION.slots, positionLabelFr);
+/** The discs of a formation's slots, in `sort` order, codes this build does not know dropped. */
+function targetsOf(slots: readonly PickerSlot[]) {
+  const known = [...slots]
+    .sort((a, b) => a.sort - b.sort)
+    .flatMap((slot) =>
+      isPositionCode(slot.positionCode)
+        ? [{ positionCode: slot.positionCode as PositionCode, x: slot.x, y: slot.y }]
+        : [],
+    );
+  return pickerTargets(known, positionLabelFr);
+}
 
 const STATE_STYLE: Record<"none" | PositionPreference, string> = {
   none: "border-2 border-dashed border-line/70 bg-black/20 text-line/90",
@@ -96,6 +113,7 @@ function actionLabelFr(preference: PositionPreference | undefined): string {
 }
 
 export function PositionPicker({
+  slots,
   value,
   onChange,
   singlePrimary = true,
@@ -107,13 +125,14 @@ export function PositionPicker({
   // says: « ce n'est pas à toi de les indiquer » is permanent for this reader, « on enregistre » is a
   // second. Mixing them made the sentence flicker to the coach's wording mid-save.
   const inert = readOnly || disabled;
+  const targets = targetsOf(slots);
   const primary = primaryPosition(value);
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       <div role="group" aria-label="Postes du joueur sur le terrain">
         <Pitch fit="card" label="Terrain de football à 7, vu depuis nos buts">
-          {TARGETS.map((target) => {
+          {targets.map((target) => {
             const preference = value[target.code];
             const state = stateOf(preference);
             return (

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { THE_FORMATION } from "@/db/reference";
+import { DEFAULT_FORMATION } from "@/db/reference";
 
 import { nearestSlot, orderShape, shapeFromRows, shapeLabel, type ShapeSlot } from "./shape";
 
 /** The formation as the editor sees it, keyed like the `formation_slots` rows would be. */
 function theShape(): ShapeSlot[] {
   return shapeFromRows(
-    THE_FORMATION.slots.map((slot) => ({
+    DEFAULT_FORMATION.slots.map((slot) => ({
       id: `slot-${slot.sort}`,
       positionCode: slot.positionCode,
       x: slot.x,
@@ -25,7 +25,7 @@ describe("shapeLabel", () => {
 describe("orderShape", () => {
   it("reproduces the store order of the formation", () => {
     expect(orderShape(theShape()).map((slot) => slot.key)).toEqual(
-      THE_FORMATION.slots.map((slot) => `slot-${slot.sort}`),
+      DEFAULT_FORMATION.slots.map((slot) => `slot-${slot.sort}`),
     );
   });
 
@@ -77,7 +77,7 @@ describe("nearestSlot", () => {
 describe("shapeFromRows", () => {
   it("keys every slot on its row id", () => {
     expect(theShape().map((slot) => slot.key)).toEqual(
-      THE_FORMATION.slots.map((slot) => `slot-${slot.sort}`),
+      DEFAULT_FORMATION.slots.map((slot) => `slot-${slot.sort}`),
     );
   });
 

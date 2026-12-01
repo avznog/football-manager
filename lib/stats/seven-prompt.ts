@@ -103,6 +103,7 @@ function shapeOf(slots: readonly BestSevenSlot[]): { code: string; count: number
 const LEGEND_FIGURE_LABEL_FR: Readonly<Record<PositionGroup, string>> = {
   GB: "buts encaissés /60 quand il est dans les buts, lissé (moins = mieux)",
   DC: "buts encaissés par l’équipe /60 pendant qu’il joue DC, lissé (moins = mieux)",
+  LAT: "buts encaissés par l’équipe /60 pendant qu’il joue latéral, lissé (moins = mieux)",
   MC: "différence de buts /60 pendant qu’il joue MC, brut (plus = mieux)",
   AIL: "buts de l’équipe /60 pendant qu’il joue AIL, lissé (plus = mieux)",
   AT: "ses buts à lui /60 de jeu de champ, lissé — les buts ne sont rattachés à aucun poste dans cette app, donc c’est toute sa saison de champ et pas seulement son temps en AT (plus = mieux)",

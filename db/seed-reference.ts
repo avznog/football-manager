@@ -61,6 +61,7 @@ export async function seedReference(): Promise<void> {
     // Slots are replaced wholesale: a template's geometry is ours to change, and no user data
     // points at a built-in slot except through a lineup, which cascades.
     if (existing) {
+      await db.update(formations).set({ name: template.name }).where(eq(formations.id, formationId));
       const used = await db
         .select({ id: lineupSlots.lineupId })
         .from(lineupSlots)

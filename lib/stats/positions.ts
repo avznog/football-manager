@@ -1,5 +1,5 @@
 /**
- * The five positions the statistics speak of, and the one function every per-position figure goes
+ * The six positions the statistics speak of, and the one function every per-position figure goes
  * through (decision 162).
  *
  * The cache keeps the slot's own `position_code` as the log had it — `MG`, `MD`, `AIL`, `DG`… — because
@@ -12,15 +12,18 @@
  */
 
 /** The groups, in the order a team sheet reads them. */
-export const POSITION_GROUPS = ["GB", "DC", "MC", "AIL", "AT"] as const;
+export const POSITION_GROUPS = ["GB", "DC", "LAT", "MC", "AIL", "AT"] as const;
 
 export type PositionGroup = (typeof POSITION_GROUPS)[number];
 
 const GROUP_OF: Readonly<Record<string, PositionGroup>> = {
   GB: "GB",
   DC: "DC",
-  DG: "DC",
-  DD: "DC",
+  // Decision 239: a left or right back of the old catalogue is a « Latéral » now that the app has one.
+  // No production row ever held either code (checked 2026-12-01), so no figure already shown moves.
+  LAT: "LAT",
+  DG: "LAT",
+  DD: "LAT",
   MC: "MC",
   // The old catalogue's attacking midfielder: a central midfielder for every purpose this app has.
   MOC: "MC",
@@ -35,6 +38,7 @@ const GROUP_OF: Readonly<Record<string, PositionGroup>> = {
 const LABEL_FR: Readonly<Record<PositionGroup, string>> = {
   GB: "Gardien",
   DC: "Défenseur central",
+  LAT: "Latéral",
   MC: "Milieu central",
   AIL: "Ailier",
   AT: "Attaquant",

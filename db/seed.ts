@@ -66,6 +66,7 @@ import {
   type MatchEventType,
 } from "./schema";
 import { hashPassword } from "../lib/auth/password";
+import { builtinFormationId } from "../lib/formation/builtin";
 import { finalizeMatchById } from "../lib/match/finalize";
 
 /* -------------------------------------------------------------------------- */
@@ -202,6 +203,7 @@ async function seedDemo(): Promise<void> {
       slug: TEAM_SLUG,
       primaryColor: "#1d4ed8",
       secondaryColor: "#ffffff",
+      formationId: await builtinFormationId(db),
     })
     .returning({ id: teams.id });
 
