@@ -8071,3 +8071,13 @@ removed. Secrets and variables deleted after the merge. `DEPLOY.md` « Backups �
 
 `backup.yml`, manual: SSH as `deploy`, `docker exec infra-scheduler backup football-prod`, the summary from
 its output, SKIPPED fails. Optional hardening offered to the owner: a separate forced-command key.
+
+## 2026-12-02 — Backlog triage, five bugs, the polish
+
+Triage (#302): 101 unchecked items checked against the code. The owner kept five bugs and the polish and
+dropped the rest. Five bugs (#303), each reproduced first on the local demo season: live result letter,
+« Déjà passé », stale live status repaired outside game mode (`hasFinalWhistle`, `healFinishedMatch`), 500
+on a malformed id, ranks among ties (`competitionRanks`). Polish (this PR): chips and avatar at 44 px with
+tap feedback and a scroll fade, calendar titles on two lines and « aux » / « au », copy for players who
+cannot act, archive buttons, the match bar at 10 – 10, the keeper chip, the post-match « hors feuille »,
+the équipe-type selects on a keyboard. ROADMAP's triaged section closed.

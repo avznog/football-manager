@@ -165,6 +165,10 @@ export default async function MatchPage({ params }: PageProps<"/match/[id]">) {
   const entryBadge = entryModeBadgeFr(match.entryMode, { recorded });
 
   const isCoach = can(actor, "match:update", { teamId: team.id });
+  const canOperate = can(actor, "match:operate", {
+    teamId: team.id,
+    match: { status: match.status, operatorUserId: match.operatorUserId },
+  });
   // Typing a match up, or rewriting it days later, is the coach's — not the match operator's
   // (decision 004). Invariant 4: the permission is `can()`'s answer.
   const mayAmend = can(actor, "match:amend", { teamId: team.id });
@@ -243,11 +247,15 @@ export default async function MatchPage({ params }: PageProps<"/match/[id]">) {
               : "Chronomètre, buts, remplacements et minutes jouées, en direct."}
           </p>
           <ButtonLink href={`/match/${match.id}/jeu`} fullWidth>
-            {match.status === "live"
-              ? "Reprendre le mode match"
-              : finished
-                ? "Voir le déroulé"
-                : "Ouvrir le mode match"}
+            {finished
+              ? "Voir le déroulé"
+              : canOperate
+                ? match.status === "live"
+                  ? "Reprendre le mode match"
+                  : "Ouvrir le mode match"
+                : // Somebody who can only watch: « Ouvrir » / « Reprendre » promised controls he
+                  // does not get (`match:operate`, decision 004).
+                  "Suivre le match en direct"}
           </ButtonLink>
         </div>
       </Card>

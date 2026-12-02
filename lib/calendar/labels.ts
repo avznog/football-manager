@@ -91,7 +91,14 @@ export function venueSideShortLabel(isHome: boolean): string {
  * mode's final whistle and in the (since removed, decision 156) availability control's own label.
  */
 export function matchNameFr(opponentName: string, isHome: boolean): string {
-  return `${isHome ? "contre" : "à"} ${opponentName}`;
+  if (isHome) return `contre ${opponentName}`;
+  // « à » contracts with a leading article as French requires: « aux Grosses Courges », « au Racing ».
+  // The calendar printed « À Les grosses courges ». « La » and « L’ » do not contract.
+  const contracted = /^(les|le)\s+(.*)$/i.exec(opponentName);
+  if (contracted) {
+    return `${contracted[1]!.toLowerCase() === "les" ? "aux" : "au"} ${contracted[2]}`;
+  }
+  return `à ${opponentName}`;
 }
 
 /**

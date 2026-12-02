@@ -16,6 +16,7 @@
  */
 
 import { useActionState } from "react";
+import { useFormStatus } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -155,9 +156,7 @@ function CompetitionRow({
           <input type="hidden" name="teamId" value={teamId} />
           <input type="hidden" name="competitionId" value={competition.id} />
           <input type="hidden" name="archived" value={competition.archived ? "false" : "true"} />
-          <Button type="submit" variant="ghost" size="sm">
-            {archive.labelFr}
-          </Button>
+          <ArchiveButton labelFr={archive.labelFr} />
         </form>
 
         {deletion.allowed ? (
@@ -181,5 +180,19 @@ function CompetitionRow({
         </p>
       ) : null}
     </li>
+  );
+}
+
+/**
+ * « Archiver » / « Réactiver » as a real button: it was `ghost`, plain text with no outline beside
+ * the outlined « Renommer », and gave no sign of a tap until the list re-rendered. `useFormStatus`
+ * reads the pending state of the plain `<form action>` it sits in.
+ */
+function ArchiveButton({ labelFr }: { labelFr: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" variant="secondary" size="sm" pending={pending}>
+      {labelFr}
+    </Button>
   );
 }

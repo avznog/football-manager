@@ -131,6 +131,13 @@ describe("home and away, in words", () => {
   it("names a fixture with the preposition that says whose ground it is", () => {
     expect(matchNameFr("Étoile du Parc", true)).toBe("contre Étoile du Parc");
     expect(matchNameFr("Étoile du Parc", false)).toBe("à Étoile du Parc");
+    // « à » contracts with a leading « Les » or « Le », never with « La », « L’ » or a word that merely
+    // starts with those letters.
+    expect(matchNameFr("Les grosses courges", false)).toBe("aux grosses courges");
+    expect(matchNameFr("Le Mans FC", false)).toBe("au Mans FC");
+    expect(matchNameFr("La Roche", false)).toBe("à La Roche");
+    expect(matchNameFr("Lesquin", false)).toBe("à Lesquin");
+    expect(matchNameFr("Les grosses courges", true)).toBe("contre Les grosses courges");
   });
 
   it("keeps the two spellings of the side in one place", () => {

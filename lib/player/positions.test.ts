@@ -159,28 +159,28 @@ describe("positionsSignature and selectionsEqual", () => {
 describe("positionsSummaryFr", () => {
   it("names the primary and the secondaries", () => {
     expect(positionsSummaryFr(rows(["MC", "primary"], ["AIL", "secondary"]))).toBe(
-      "Poste principal : Milieu central · poste secondaire : Ailier",
+      "Poste principal : Milieu central · poste secondaire : Ailier",
     );
   });
 
   it("uses the plural for several secondaries", () => {
     expect(positionsSummaryFr(rows(["MC", "primary"], ["AIL", "secondary"], ["AT", "secondary"]))).toBe(
-      "Poste principal : Milieu central · postes secondaires : Ailier, Attaquant",
+      "Poste principal : Milieu central · postes secondaires : Ailier, Attaquant",
     );
   });
 
   it("capitalises the first part when there is no primary", () => {
-    expect(positionsSummaryFr(rows(["AT", "secondary"]))).toBe("Poste secondaire : Attaquant");
+    expect(positionsSummaryFr(rows(["AT", "secondary"]))).toBe("Poste secondaire : Attaquant");
   });
 
   it("prints the raw code of a position the reference data does not know", () => {
     // The convention `positionLabelFr` already owns, rather than a second French wording to keep
     // in sync. A bad `player_positions` row used to throw here instead.
     expect(positionsSummaryFr(rows(["LIBERO", "primary"], ["AT", "secondary"]))).toBe(
-      "Poste principal : LIBERO · poste secondaire : Attaquant",
+      "Poste principal : LIBERO · poste secondaire : Attaquant",
     );
     expect(positionsSummaryFr(rows(["LIBERO", "secondary"], ["TRQ", "secondary"]))).toBe(
-      "Postes secondaires : LIBERO, TRQ",
+      "Postes secondaires : LIBERO, TRQ",
     );
   });
 

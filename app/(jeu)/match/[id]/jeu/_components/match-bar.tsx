@@ -127,7 +127,9 @@ export function MatchBar({
             ) : null}
             <span
               role="img"
-              className="font-mono text-3xl leading-none font-bold text-ink tabular-nums"
+              // One size down below 400 px: « 31:32 » beside « 10 – 10 » pushed « Composition » off the
+              // edge of a 393 px phone, and the bar cannot lose a word it needs.
+              className="font-mono text-3xl leading-none font-bold text-ink tabular-nums max-[400px]:text-2xl"
               aria-label={`Chrono ${reading.label}${reading.running ? ", en cours" : ""}`}
             >
               {reading.clock}
@@ -166,7 +168,7 @@ export function MatchBar({
 
         <p
           role="img"
-          className="ml-auto shrink-0 font-mono text-2xl leading-none font-bold text-ink tabular-nums"
+          className="ml-auto shrink-0 font-mono text-2xl leading-none font-bold text-ink tabular-nums max-[400px]:text-xl"
           aria-label={`Score ${goalsFor} nous, ${goalsAgainst} ${opponentName}`}
         >
           <span className="underline decoration-accent decoration-2 underline-offset-4">

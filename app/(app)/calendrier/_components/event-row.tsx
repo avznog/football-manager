@@ -48,7 +48,9 @@ export function EventRow({ event, variant }: EventRowProps) {
         </span>
 
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold text-ink">{title}</span>
+          {/* Two lines before it gives up: one line cut six of ten opponents to stubs (« À FC des
+              Deux-Po… ») — the one thing a row has to say is who the match is against. */}
+          <span className="line-clamp-2 block font-semibold text-ink">{title}</span>
           {subtitle ? (
             <span className="block truncate text-xs text-ink-subtle">{subtitle}</span>
           ) : null}
