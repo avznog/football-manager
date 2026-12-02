@@ -617,9 +617,11 @@ backup.
 
 ## On the VPS
 
-Decision 241, mirrored from lawyer-crm (its ADR 0066). **Alongside Vercel and Neon until the owner moves
-the domains**: until then `7orteils.bgonzva.fr` and `dev.7orteils.bgonzva.fr` are still Vercel's, and the
-VPS stacks are reached only through an SSH tunnel.
+> **Since 2026-12-02 this is production** (decision 242). The Neon and Vercel sections above are history:
+> the Vercel project is paused, Neon holds a frozen copy as of the switch, and no workflow touches either.
+
+Decision 241, mirrored from lawyer-crm (its ADR 0066). `7orteils.bgonzva.fr` and `dev.7orteils.bgonzva.fr`
+point at the VPS (A records at Gandi, 2026-12-02), and Caddy (vps-infra) serves them over HTTPS.
 
 - **Shared layer** (repo `avznog/vps-infra`, its own session): the external Docker network `infra`, Postgres
   `pg-shared` (postgres:18.7, no host port) holding `football_prod` and `football_dev`, each with an owner
@@ -636,8 +638,8 @@ VPS stacks are reached only through an SSH tunnel.
   (the migration runs **on** the VPS — a runner cannot reach `pg-shared`), `up -d`, wait for
   `/api/health`, keep three tags. Ports 127.0.0.1:3002 (prod), 3003 (dev); containers
   `football-manager-prod-app`, `football-manager-dev-app`.
-- **Switch**: the repository variable `VPS_DEPLOY_ENABLED=1`. Unset, `ci.yml`'s and `release.yml`'s VPS jobs
-  are skipped and nothing else changes.
+- **Always on** since decision 242: the VPS jobs are the only deploy jobs. (`VPS_DEPLOY_ENABLED` gated them
+  during the move and is no longer read.)
 - **Rollback**: on the VPS, `cd /opt/apps/football-manager-<env> && ./deploy.sh <env> <previous tag>`.
 
 | Name | Kind | Value |

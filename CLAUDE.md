@@ -36,19 +36,20 @@ travaillez ».
 4. `docs/ROADMAP.md` — what is done, what is in progress, what is next.
 5. `docs/SESSIONS.md` — append-only log of what each session changed. Read the last entries
    to understand where the previous session stopped.
-6. `docs/DEPLOY.md` — the deployment runbook: Neon, migrations, `db:bootstrap`, Vercel, and the
+6. `docs/DEPLOY.md` — the deployment runbook: the VPS (« On the VPS »), migrations, `db:bootstrap`, and the
    first run in the browser. Read it before touching anything about deployment or the first account.
 7. `instructions.md` — the owner's original notes, in French. Historical; `docs/` supersedes it.
 
 ## Stack
 
 - Next.js (App Router) + TypeScript, React Server Components, Server Actions for mutations
-- Neon Postgres in production; a local Homebrew Postgres in development (decision 016)
+- Postgres 18.7 on the owner's VPS in production (`pg-shared`, decision 241; Neon until 2026-12-02); a
+  local Homebrew Postgres in development (decision 016)
 - Drizzle ORM — schema in `db/schema.ts`, generated SQL in `db/migrations/` (**always committed**)
 - Tailwind CSS, hand-rolled components (no heavy UI kit)
 - Self-written auth: username + password (argon2id), opaque session cookie, `sessions` table
 - Vitest for unit tests, Playwright for end-to-end
-- Deployed on Vercel
+- Deployed on the owner's OVH VPS, Docker Compose behind Caddy (decision 242; Vercel until 2026-12-02)
 
 ## Non-negotiable invariants
 
@@ -137,8 +138,8 @@ its own fixture team and never touches the demo season (decision 044).
 the browser run on a `postgres:18.7` service with the committed migrations and a production build. It is
 `workflow_call` only and never runs on its own: `ci.yml` calls it for every pull request and every push
 to `main`, and `release.yml` calls it again for a tag, so a tag is tested exactly as the pull request
-was. `ci.yml` then migrates the **preview** database on a `main` push and deploys the preview, and creates
-no tag; `release.yml` is the only workflow that touches production (decision 119).
+was. `ci.yml` then deploys **dev** on the VPS on a `main` push, and creates no tag; `release.yml` is the
+only workflow that touches production (decisions 119 and 242).
 
 `next typegen` has to run before `tsc`, so always go through `npm run typecheck` rather than
 calling `tsc` directly: `PageProps<"/route">` does not exist until the route types are generated.
@@ -178,30 +179,16 @@ calling `tsc` directly: `PageProps<"/route">` does not exist until the route typ
 One branch per slice, named `feat/<slice>`. Open a PR describing what the slice does and how to
 verify it. **Squash-merge** into `main`. Never commit directly to `main`.
 
-**Nothing deploys from git any more.** `vercel.json` sets `git.deploymentEnabled` to `false` for
-**every** branch including `main`, so Vercel's Git integration issues no deployment at all, ever, and
-both deployments this project has are issued by a workflow with the Vercel CLI: `deploy-preview` in
-`ci.yml` after `migrate-preview` on a push to `main`, and `deploy-production` in `release.yml` after
-`migrate-production` on a tag (decision 119, which supersedes 080's reliance on the Git integration).
-So « a branch that is neither `main` nor a tag deploys nowhere » is now true by construction, and the
-way to look at a branch is still a local `npm run build`.
-
-Do not restate this from memory: an earlier draft of decision 119 said a `main` push produced a
-*Preview* deployment from the Git integration, and that was checked against the Vercel API and found
-untrue — a `main` push was producing a **production** deployment until the owner parked the project's
-production branch, and after that it produced nothing at all. That branch is parked
-(`vercel-production-placeholder`, verified), and it is now defence in depth rather than the thing the
-split rests on.
-
-One piece of dashboard state the design does still depend on: **`dev.7orteils.bgonzva.fr` is pinned to
-the git branch `main`**, so the CLI preview deployment only takes that domain if it carries `main` as
-its git-branch metadata — which is why `deploy-preview` sets `VERCEL_GIT_COMMIT_REF: main` itself. **The
-domain is observed to take a CLI preview deployment; that the variable is what wins it is inferred.**
-`vercel inspect https://dev.7orteils.bgonzva.fr` prints a `target preview` deployment holding the alias,
-which is the first claim; the second would need a preview deploy carrying a different ref to fail to take
-the domain, and that experiment points the owner's only review surface at the wrong commit, so nobody
-runs it. Keep setting the variable, do not promote the reason, and see `docs/DEPLOY.md` §4 for the
-fallback and for how to re-check without reading the log for an alias line it never prints.
+**Production and dev run on the owner's OVH VPS since 2026-12-02** (decisions 241 and 242). Vercel (the
+project is paused) and Neon are retired; their URLs and dashboards are history. Both deployments are
+issued by this repository's CI and nothing else: on a push to `main`, `ci.yml` builds the images, pushes
+them to GHCR and rolls out **dev** (`dev.7orteils.bgonzva.fr`) over SSH; on a tag, `release.yml` does the
+same for **prod** (`7orteils.bgonzva.fr`). `deploy/deploy.sh` migrates **on the VPS** as the owner role
+(a runner cannot reach the database) before replacing the container, then waits for `/api/health`. So
+« a branch that is neither `main` nor a tag deploys nowhere » holds by construction, and the way to look
+at a branch is still a local `npm run build`. The shared layer (Postgres `pg-shared`, Caddy, the VPS
+backups, DNS) belongs to the `vps-infra` repository and session; `docs/DEPLOY.md` « On the VPS » is the
+runbook.
 
 **Versions are the `version` field in `package.json`, and a tag is the act that ships.** Bump the number
 in the pull request that earns it; then, when the owner decides to ship, the annotated tag is cut **by

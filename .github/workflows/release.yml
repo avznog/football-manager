@@ -9,11 +9,10 @@
 # claims, or that is not on `main`. `CLAUDE.md`'s « never create a release tag by hand » is now
 # « a hand-cut tag is checked before it is believed ».
 #
-# Nothing else reaches production. `vercel.json` turns Vercel's Git integration off for every branch
-# including `main`, so no push deploys anything by itself; `ci.yml` issues a **preview** with the CLI
-# on a push to `main` and never passes `--prod`; and `pull_request` reaches no deploy job at all. The
-# Vercel project's production branch is parked on a branch nobody pushes, which is the second lock on
-# the same door (decision 119).
+# Nothing else reaches production. Since 2026-12-02 production is the VPS (decision 242): this
+# workflow builds the tag's images and rolls them out over SSH, migrating on the VPS first. `ci.yml`
+# deploys only **dev**, from `main`; `pull_request` reaches no deploy job at all. Vercel (project
+# paused) and Neon are retired and nothing here touches them.
 name: release
 
 on:
@@ -66,8 +65,8 @@ jobs:
           echo "::notice::$GITHUB_REF_NAME matches package.json at $(git rev-parse --short HEAD)."
 
       # A tag on a side branch must never migrate or deploy production — not because a side branch
-      # cannot be deployed (since `vercel.json` turned the Git integration off, nothing outside these
-      # workflows deploys anything at all), but because only `main` has been through a pull request,
+      # cannot be deployed (nothing outside these workflows deploys anything at all), but because only
+      # `main` has been through a pull request,
       # CI and a review at 390 px. That is the property being checked here.
       - name: the tagged commit must be on main
         run: |
@@ -107,158 +106,11 @@ jobs:
     needs: [gate]
     uses: ./.github/workflows/checks.yml
 
-  # Production's schema moves here and only here. Same shape as the job decision 078 describes, with
-  # the trigger changed from "a push to main" to "a tag that passed the gate".
-  migrate-production:
-    name: production migrations
-    needs: [checks]
-    runs-on: ubuntu-latest
-
-    # Deliberately *not* the workflow's group: two tags pushed close together must never interrupt a
-    # migration that has already started applying SQL.
-    concurrency:
-      group: migrate-production
-      cancel-in-progress: false
-
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-
-      # The committed SQL, exactly what the end-to-end job just ran against postgres:18.7 — never
-      # `db:push`, and `db:reset` refuses without ALLOW_REMOTE_RESET, which is set nowhere.
-      - name: apply committed migrations to Neon
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "::error::The DATABASE_URL repository secret is not set, so the production" \
-                 "schema was not updated. Set it to the pooled Neon string — docs/DEPLOY.md §4."
-            exit 1
-          fi
-          npm run db:migrate
-          # Re-freeze every finished match, so a column a migration just added is filled from the
-          # log rather than left at its default (decision 161). Idempotent: the one writer replaces
-          # each match's cached rows wholesale. `--allow-remote` because here the remote is the target.
-          npm run db:refreeze -- --allow-remote
-
-  # Production, issued from here rather than by Vercel's Git integration — which is why this can be
-  # ordered after the migration at all. Decision 078 rejected exactly this trade (a long-lived
-  # deployment token in a repository secret, against a window of seconds) while `main` *was*
-  # production. Now that production is a tag, the token buys something 078 could not: the schema
-  # always arrives before the code that needs it, deterministically, and not "within seconds".
-  deploy-production:
-    name: deploy production
-    needs: [migrate-production]
-    runs-on: ubuntu-latest
-
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
-
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      # Pinned to a major: the CLI ships several times a week and its `build`/`deploy --prebuilt`
-      # contract is what this job depends on. A floating `vercel@latest` means a release can fail on
-      # a day nothing in this repository changed. Bump the major deliberately, with a run to prove it.
-      - run: npm i -g vercel@61
-
-      # All three are set today. The guard is for the day one is rotated or deleted: without the org
-      # and project the CLI asks which project this is, finds no terminal, and fails with something
-      # about a missing link — and it would fail there with production's schema already migrated by the
-      # job above, which is the worst place to be given an unhelpful message.
-      - name: the Vercel credentials must be set
-        run: |
-          missing=
-          if [ -z "$VERCEL_TOKEN" ]; then missing="$missing VERCEL_TOKEN (a repository secret)"; fi
-          if [ -z "$VERCEL_ORG_ID" ]; then missing="$missing VERCEL_ORG_ID (a repository variable)"; fi
-          if [ -z "$VERCEL_PROJECT_ID" ]; then
-            missing="$missing VERCEL_PROJECT_ID (a repository variable)"
-          fi
-          if [ -n "$missing" ]; then
-            echo "::error::Not set, so production was not deployed:$missing." \
-                 "Nothing but this workflow can deploy production any more (vercel.json), so an" \
-                 "absent credential means the tag migrated production and shipped no code —" \
-                 "docs/DEPLOY.md §4."
-            exit 1
-          fi
-
-      # No `--token` on any of the three lines below: the CLI reads `VERCEL_TOKEN` out of the
-      # environment, which the job already sets, and repeating it on the command line only adds a
-      # place for the two to disagree.
-      - name: pull the production environment
-        run: vercel pull --yes --environment=production
-
-      # Built here rather than on Vercel so that the artifact deployed is the one produced from the
-      # tagged commit, with the migration already applied. `vercel.json` is still read from the
-      # repository rather than the dashboard, and `regions` in it is what pins the deployment to
-      # `lhr1` (decision 111) — a property of the deployment, nothing to do with the build output.
-      - name: build
-        run: vercel build --prod
-
-      # `7orteils.bgonzva.fr` is attached to the Production environment with no git-branch pin, so a
-      # `--prod` deployment from here is what that domain serves — it does not need an alias step, and
-      # it is not waiting for a push to some branch.
-      - name: deploy
-        run: |
-          # `--archive=tgz`: the whole prebuilt tree goes up as one archive, which Vercel counts as one
-          # upload. File by file it is thousands, and the Hobby plan stops every deploy for 24 h after 5000 a
-          # day (« api-upload-free », hit on 2026-12-01 here and in lawyer-crm, which found this fix). One
-          # retry of this step only — the build output is already there — for the « fetch failed » the CLI
-          # has thrown after a finished upload; with the archive a retry costs one upload, not thousands.
-          for attempt in 1 2; do
-            if url=$(vercel deploy --prebuilt --prod --archive=tgz); then break; fi
-            if [ "$attempt" = 2 ]; then exit 1; fi
-            echo "::warning::vercel deploy failed (attempt $attempt), retrying in 30 s."
-            sleep 30
-          done
-          echo "::notice::Deployed $GITHUB_REF_NAME to production: $url"
-
-      # A green deploy does not prove the app works — `DATABASE_URL` is scoped per environment in
-      # Vercel and the build deliberately does not need it (decision 075), so a production deploy
-      # with the wrong string compiles and then answers every screen with « Un problème est
-      # survenu ». docs/DEPLOY.md §5 is the check that matters.
-      - name: what still has to be looked at
-        run: |
-          echo "::notice::Open https://7orteils.bgonzva.fr and load one page that queries the" \
-               "database — a green deploy is not proof that DATABASE_URL is right (docs/DEPLOY.md §5)."
-
-      # The one state this workflow can leave behind that nothing else would name: the migration
-      # succeeded and the deployment did not, so production's schema is ahead of the code running
-      # against it. It is survivable — every migration this repository has written is additive, so the
-      # previous code keeps serving — but it is survivable *silently*, which is how it would be found a
-      # week later by somebody wondering why a new column is empty. So it says so, at the top of the
-      # failed run.
-      - name: production is migrated and not deployed
-        if: failure()
-        run: |
-          echo "::error::The migration for $GITHUB_REF_NAME has been applied to production, but the" \
-               "deployment failed. Production is serving the previous code against the new schema;" \
-               "the migrations are additive, so it is still serving. Fix it by rerunning this run —" \
-               "gh run rerun --failed $GITHUB_RUN_ID — and not by tagging an older commit: a push" \
-               "event resolves 'uses: ./.github/workflows/...' from the pushed ref's own commit, and" \
-               "no commit older than this branch has release.yml at all, so an older tag would run" \
-               "nothing. npm run db:migrate is forward-only; there is no rollback to reach for."
-
-  # A tag is a pointer; a release is the thing a human can read (decision 108). Last, so a release
-  # page never names a version that failed to migrate or failed to deploy — the same reason 081 put
-  # the tag after `migrate`.
-  # The VPS (decision 241): the prod stack gets the tagged version too, migrated by deploy.sh as the
-  # owner role on the VPS (a runner cannot reach pg-shared). Alongside Vercel until the owner moves
-  # the domain, and not a condition of the GitHub release: the live site is still Vercel's. Switched
-  # on by the repository variable VPS_DEPLOY_ENABLED=1.
+  # Production is the VPS since 2026-12-02 (decision 242): the tagged version's images, then the
+  # rollout, which migrates as the owner role ON the VPS (a runner cannot reach pg-shared) before the
+  # app is replaced. Vercel and Neon are retired; nothing here touches them any more.
   vps-images-prod:
     needs: [checks]
-    if: vars.VPS_DEPLOY_ENABLED == '1'
     permissions:
       contents: read
       packages: write
@@ -279,7 +131,7 @@ jobs:
 
   release:
     name: publish the GitHub release
-    needs: [gate, deploy-production]
+    needs: [gate, vps-deploy-prod]
     if: needs.gate.outputs.release_exists != 'true'
     runs-on: ubuntu-latest
 

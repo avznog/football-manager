@@ -2864,5 +2864,8 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
       checked here behind a real session on 3002 and 3003 — calendar, stats and squad render the season.
       A read-only copy: production keeps writing to Neon, so the prod run is redone during a write
       freeze right before the switch.
-- [ ] The owner's switch: vps-infra adds the hosts to Caddy, then DNS; then Vercel and Neon retire, and the
-      Actions backup is turned off once a VPS backup has landed.
+- [x] The switch, 2026-12-02: prod restored again right before, Caddy, DNS, Vercel paused; workflows now
+      deploy only to the VPS (decision 242).
+- [ ] **Backups of the VPS production** — vps-infra's, once the Drive folder ID is fixed; until then none.
+- [ ] `old-app.yml` against the VPS database (it still reads Neon); do not run it meanwhile.
+- [ ] Clean-up: Vercel secrets, `vercel.json`, `@vercel/analytics` / Speed Insights, the Neon secrets.
