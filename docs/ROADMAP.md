@@ -2855,8 +2855,10 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
 ## On the VPS — 2026-12-02
 
 - [x] Deploy path mirrored from lawyer-crm, switched off by `VPS_DEPLOY_ENABLED` (decision 241).
-- [ ] Secrets and the CI SSH key; `/opt/apps/football-manager-{dev,prod}` created as `deploy`.
-- [ ] Dev and prod deployed empty and healthy on the VPS.
+- [x] Secrets and the CI SSH key (the key's private half is in the owner's `personal.env`, its public half
+      installed by lawyer-crm's session); `/opt/apps/football-manager-{dev,prod}` created as `deploy`.
+- [x] Dev (`main`) and prod (`v1.8.1`) deployed by CI and healthy on the VPS, 2026-12-02, on the migrated
+      schema with no data. `VPS_DEPLOY_ENABLED=1`.
 - [ ] lawyer-crm's session dumps Neon dev and prod and restores them (short write freeze).
 - [ ] The owner's switch: vps-infra adds the hosts to Caddy, then DNS; then Vercel and Neon retire, and the
       Actions backup is turned off once a VPS backup has landed.
