@@ -1,0 +1,89 @@
+# A backup of production, now, by hand (decision 244). Actions → « backup » → Run workflow. Best not
+# between 02:40 and 02:45 UTC, when the nightly one runs (it would wait for it, not collide).
+#
+# It does not dump anything itself: it runs the VPS's own backup — vps-infra's scheduler, the one that
+# also runs nightly at 02:40 UTC — over SSH as `deploy`, with this repository's CI key and the pinned
+# host keys. So a manual backup lands exactly where the nightly ones do (Google Drive,
+# `football-manager-backups/prod/daily`), encrypted to the owner's age key, under the same retention,
+# and no Drive credential or database password is needed here.
+#
+# The repository is PUBLIC: the step summary carries only what the scheduler prints (file name, size,
+# table count), never a path with a secret in it or a value.
+name: backup
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never two at once, and never cancelled half-way through an upload.
+concurrency:
+  group: backup-football-prod
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: football_prod → Google Drive (the VPS's backup)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: ssh key and pinned host key
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set — docs/DEPLOY.md « On the VPS »." && exit 1; fi
+          done
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/ssh/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+          cat > "$RUNNER_TEMP/ssh/config" <<EOF
+          Host vps
+            HostName $VPS_HOST
+            User $VPS_USER
+            IdentityFile $RUNNER_TEMP/ssh/key
+            IdentitiesOnly yes
+            UserKnownHostsFile $RUNNER_TEMP/ssh/known_hosts
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ConnectTimeout 20
+            ServerAliveInterval 15
+          EOF
+
+      # The scheduler's own output, one line per step and no secret value (vps-infra): the file name,
+      # its size, the table count, the copies kept. A run already in progress (the nightly one at
+      # 02:40 UTC) is waited for, up to 30 minutes, by the scheduler's per-target lock. « SKIPPED »
+      # exits 0 there but means nothing was backed up, so it fails here.
+      - name: run the VPS backup of football_prod
+        run: |
+          set -o pipefail
+          ssh -F "$RUNNER_TEMP/ssh/config" vps 'docker exec infra-scheduler backup football-prod' 2>&1 \
+            | tee "$RUNNER_TEMP/backup.log"
+          file=$(grep -oE '[^ ]+\.dump\.age, [0-9]+ bytes, [0-9]+ tables' "$RUNNER_TEMP/backup.log" | tail -n 1 || true)
+          kept=$(grep -oE 'ok, kept .*' "$RUNNER_TEMP/backup.log" | tail -n 1 || true)
+          {
+            echo "### Backup of football_prod, by hand"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| File | ${file:-—} |"
+            echo "| Retention | ${kept:-—} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if grep -q 'SKIPPED' "$RUNNER_TEMP/backup.log"; then
+            echo "::error::The VPS skipped the backup: it is not configured there (see the line above). Nothing was backed up."
+            exit 1
+          fi
+          if [ -z "$file" ]; then
+            echo "::error::No backup file was reported. Nothing is known to have been backed up."
+            exit 1
+          fi
+          echo "::notice::Backed up: $file"
+
+      - name: clean up
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ssh" "$RUNNER_TEMP/backup.log"
