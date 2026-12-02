@@ -8041,3 +8041,13 @@ The owner, via lawyer-crm and confirmed here: dev and prod on the OVH VPS, mirro
 into `ci.yml` (dev, `main`) and `release.yml` (prod, tag) behind `VPS_DEPLOY_ENABLED`; a `migrate`
 Dockerfile target and a HEALTHCHECK; `/api/health`; `DB_POOL_MAX` (`poolMax`, tested); CI on postgres:18.7.
 Local smoke test passed (see decision 241). vps-infra keeps our hosts out of Caddy until the DNS switch.
+
+## 2026-12-02 — On the VPS: dev and prod up
+
+`VPS_DEPLOY_ENABLED=1`; the secrets set from the owner's `personal.env` without printing a value (the four
+`*_DATABASE_URL` / `*_MIGRATE_DATABASE_URL` built from the `VPS_INFRA_FOOTBALL_*` passwords, URL-encoded;
+`DEV_`/`PROD_DB_POOL_MAX=10`). The CI key is `FOOTBALL_MANAGER_VPS_CI_SSH_KEY_B64` in `personal.env`.
+**Mistake to know about:** the first public key sent to lawyer-crm was retyped rather than copied and was
+wrong; corrected within minutes, and lawyer-crm installed the key derived from the private half. Merging
+#293 deployed dev; the v1.8.1 tag deployed prod. Both healthy. `PROD_OPENROUTER_API_KEY` is not set: the
+VPS équipe type falls back to the algorithm until the owner sets it. Next: lawyer-crm restores the Neon data.
