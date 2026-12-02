@@ -62,6 +62,8 @@ export type TerrainSheetProps = {
   candidates: readonly PlayerOption[];
   /** Players who have already come off in this match, for the warnings. */
   leftPitchMemberIds?: readonly string[];
+  /** After the match: an off-sheet player is announced as added, not warned about (`terrainReview`). */
+  offSheetIsAnnounced?: boolean;
   /** One confirmation, one `LINEUP_APPLIED`. */
   onConfirm: (assignments: SlotAssignment[]) => void;
   /** Hands the arrangement to the list composer, for a coach who cannot drag reliably. */
@@ -114,6 +116,7 @@ export function TerrainSheet({
   initialAssignments,
   candidates,
   leftPitchMemberIds,
+  offSheetIsAnnounced,
   onConfirm,
   onUseList,
   offSheet,
@@ -161,8 +164,8 @@ export function TerrainSheet({
   const notices = noticesFor ? noticesFor(arranged) : [];
 
   const review = useMemo(
-    () => terrainReview(base, arranged, { slots, players, leftPitchMemberIds }),
-    [base, arranged, slots, players, leftPitchMemberIds],
+    () => terrainReview(base, arranged, { slots, players, leftPitchMemberIds, offSheetIsAnnounced }),
+    [base, arranged, slots, players, leftPitchMemberIds, offSheetIsAnnounced],
   );
 
   const selectedIsPlaced =

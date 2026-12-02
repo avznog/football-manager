@@ -32,10 +32,13 @@ export function TeamSummary({
   team,
   matchesConsidered,
   liveMatches,
+  canAmend,
 }: {
   team: TeamSeasonStats;
   matchesConsidered: number;
   liveMatches: number;
+  /** A coach can enter an unrecorded match afterwards; a player is not told a remedy he cannot apply. */
+  canAmend: boolean;
 }) {
   if (matchesConsidered === 0) {
     return (
@@ -90,8 +93,8 @@ export function TeamSummary({
       {team.unrecordedMatches > 0 ? (
         <Note>
           {matchCount(team.unrecordedMatches)} terminé{team.unrecordedMatches > 1 ? "s" : ""} sans
-          aucun évènement saisi : ils ne sont comptés nulle part, ni en victoire ni en défaite. Une
-          saisie rétroactive les ferait apparaître.
+          aucun évènement saisi : ils ne sont comptés nulle part, ni en victoire ni en défaite.
+          {canAmend ? " Une saisie rétroactive les ferait apparaître." : null}
         </Note>
       ) : null}
 

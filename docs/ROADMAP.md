@@ -2871,75 +2871,36 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
 - [x] Clean-up: Vercel secrets, `vercel.json`, `@vercel/analytics` / Speed Insights, the Neon secrets.
 - [ ] Optional, the owner's call: the monthly restore test on the VPS (a private age key there).
 
-## Open backlog, triaged — 2026-12-02
+## Open backlog, triaged — 2026-12-02 · closed the same day
 
-Every `- [ ]` above that was still open when it was checked against the code on 2026-12-02; 25 others
-were ticked as obsolete or done, each with its reason. Tags: impact for the team on a Sunday (high · med ·
-low) · size (S an hour · M a session · L a slice). « Unverified » means the code could not settle it.
+The owner kept the first five bugs and the polish, and **dropped everything else** (« the rest you can
+drop »): the other bugs, the gaps, the engineering items and the open questions of the triage are no longer
+tracked here. The unchecked lines above stay as history; this section is the state.
 
-**1. Bugs a user can hit**
+**Fixed (each reproduced on the local demo season first, then checked on screen):**
 
-- A live match is announced as a win: « V », « Victoire, 1 – 0 » on the pinned card (`ScorePill` ignores `live`) — see « The screens that state something untrue » above · high · S
-- A match declared over before its date heads « Déjà passé · Le plus récent en premier » (`D9`, `isPast` in `lib/calendar/timeline.ts`) — see « From the UX audit of 2026-10-01 » above, slice 5 · med · S
-- A stale `matches.status` keeps « En cours » after a final whistle and hides « Voir le résumé » (`hasFinalWhistle`) — see « M4 — Game mode » above · med · S
-- HTTP 500 on a malformed match id, `/match/nouveau/composition` included: nothing guards the UUID before `getMatch` (`D24`) — see « The audit tooling itself » above · med · S
-- `/stats` invents an order among ties (`parts.tsx:201` prints `index + 1`) — see « The screens that state something untrue » above · med · S
-- « Clean sheets 1 » for the team beside « Hugo 2 · Mehdi 0 », two quantities under one English label — see « The French » above · med · S
-- An archived competition is still told « Archive-la plutôt » (`competitionDeletionFr` never sees `archived`) — see « The screens that state something untrue » above · low · S
-- « Saisi sans composition » on a retro match with no log (`plan.ts:344` reads `entryMode` only) — unverified, likely unreachable now that `entryMode` is set only after a saisie — same section above · low · S
-- The positions editor stays silent on a rejected `teamId`/`memberId` while saying « Modifications non enregistrées. » — see « M1 — Squad & profiles » above · low · S
-- « Qui a joué à sa place ? » offers men on the pitch throughout, then refuses them — see « The second half starts at 30', not at 33' » above · low · S
-- A struck-through moved line reads a minute it never had; an annulled start reads « Changement » — same section above · low · M
+- [x] A live match announced as a win: score only, no V/N/D; no « dans 4 jours » beside « En cours » (#303)
+- [x] A match finished before its date under « Déjà passé »: « Historique » (#303)
+- [x] A final whistle under a `live` status: repaired on the match page and the calendar (#303)
+- [x] HTTP 500 on a malformed match id: 404 (#303)
+- [x] Tied figures ranked 4 and 5 on `/stats`: shared rank (#303)
+- [x] `/stats` chips 36 px and no tap feedback: 44 px, `active:` state; a fade says the strip scrolls
+- [x] The avatar link 40 px wide: 44 px
+- [x] Opponents truncated to stubs in the calendar: two lines; « à Les … » contracts to « aux … », « au … »
+- [x] « aujourd’hui » twice on the pinned card
+- [x] « 1 csc » spelled out; a no-break space before « : » in the positions summary
+- [x] « Une saisie rétroactive les ferait apparaître » and « Ouvrir / Reprendre le mode match » shown to
+      somebody who cannot act on them
+- [x] « Archiver » / « Réactiver » as real buttons with a pending state
+- [x] The match bar clipping « Composition » at « 10 – 10 » in stoppage on 393 px
+- [x] The keeper's name chip on the drawn goal (display-only floor, `MIN_MARKER_Y`)
+- [x] The red « est hors feuille » after the match beside decision 226's « sera ajouté » sentence
+- [x] The équipe-type selects navigating on every arrow key on a desktop keyboard
 
-**2. Gaps**
+**Checked and left as they are:**
 
-- The invite link is never built, the coach relays a bare code (`D16`; slice 7 with `D17`, `D30`, `D31`, `A6`, `A7`) — see « From the UX audit of 2026-10-01 » above · high · M
-- No way to change one's own password (`A1`; a coach and `/admin` can reset it), no « (toi) » in the leaderboards (`A8`), « parti » unexplained (`A5`) — same section, « Eight absences » · med · M
-- Save an « équipe type » as a real composition — see « M5 — Stats » above · med · M
-- The « Mode administrateur » banner is missing in game mode (`app/(jeu)/layout.tsx`) — see « Multi-tenancy: the team is the tenant » above · low · S
-- No e-mail field on the join form or `/moi` (the owner's scope choice) — see « Logging in with the old app's e-mail » above · low · S
-- `COMMENT` and remarks in the retro-entry screen; a player's comments on his own page — see « M4 — Game mode » above · low · M
-- `pruneExpiredSessions()` has no caller — now a cron on the VPS, not a Vercel question — see « The redirect loop a dead session cookie caused » above · low · S
-- A goal or pass attributed to the spell it happened in (not worth a migration unless asked) — see « The fifth backlog » above · low · L
-- `push-match` pairs a group substitution arbitrarily (costs nothing today) — see « The second half starts at 30', not at 33' » above · low · M
-- The algorithmic équipe-type fallback has no thin-record guard (accepted, decision 206) — see « The sixth backlog » above · low · S
-
-**3. Polish**
-
-- The composition editor opens with its pitch behind the dock (`D14`, slice 3) — unverified since the formation card left the editor — see « The phone » above · high · M
-- One tap acknowledgement everywhere (slice 2, `D2`): the `/stats` chips still have `hover:` and no `active:` (`filters.tsx:70`) — see « The phone » above · med · M
-- Tap targets under 44 pt: `/stats` chips `min-h-9`, « Rejoindre une équipe », « Détails », the avatar — see « The phone » above · med · S
-- Calendar: opponents truncated to stubs (`event-row.tsx:51`), « à Les … » never contracts, « aujourd'hui » twice on the pinned card — see « The phone » and « The French » above · med · M
-- The rest of the audit slices, unverified item by item: 3 (`D3`, `D15`, `D19`, `D20`, `D51`), 4 (`D6`, `D18`, `D22`, `D34`, `D41`, `D52`; `D5` done by decision 151), 8 (`D8`, `D29`, `D32`, `D33`, `D35`, `D36`, `D43`–`D45`), 9 (`D38`–`D40`, `D42`, `D46`, `D49`, `D50`; `D48` done) — see « From the UX audit of 2026-10-01 » above · med · L
-- The `/stats` competition chips are clipped with no sign that they scroll — see « The phone » above · low · S
-- Copy: « 1 csc », a breakable space before « : » (`lib/player/positions.ts:146-151`), « Une saisie rétroactive les ferait apparaître » to a player, « Ouvrir le mode match » to a player who can only watch — see « The French » and « The phone » above · low · S
-- `/equipe`: the white secondary swatch vanishes in light theme; « Archiver » / « Réactiver » have no chrome and no `pending` — see « The phone » above · low · S
-- The match bar clips TERRAIN on « 10 – 10 » with stoppage or « 120:00 » at 393 px — see « M4 — Game mode » above · low · M
-- The keeper's chip touches the drawn goal (unverified); « X est hors feuille » doubles decision 226's sentence after a match — see « The phone » and « The second half starts at 30', not at 33' » above · low · S
-- Not looked at on a 3-2-1: the finished recap and retro screens, game mode after a substitution onto « Latéral » — see « A formation per team » above · low · S
-- The équipe-type selects navigate on every arrow key on a desktop keyboard — see « M5 — Stats » above · low · S
-
-**4. Engineering**
-
-- `npm run lint` is unusable locally because of `.claude/worktrees/*`; one `globalIgnores` line — see « The second half starts at 30', not at 33' » above · med · S
-- `npm run test:e2e` attaches silently to whatever answers on port 3000 — see « The tooling this batch broke its nose on » above · med · S
-- `/stats` aggregation, 844 ms on emulated 4G — measured on Vercel and Neon, unverified on the VPS — see « The phone » above · med · M
-- Tests: no drag test for TERRAIN or the seven's pitch, the crafted ratings POST never tried by hand, no second-submit test (slice 10), 16 verbatim French `toBe` tripwires — see « M3 — Compositions », « M6 — Ratings & recap », « From the UX audit of 2026-10-01 », « The French » above · low · M
-- `audit:screens`: a dead `stats-coupe-buts` capture, a literal 390 × 844 viewport rather than a device list, the editor past a save never captured — see « The audit tooling itself » above · low · S
-- Latent: `isUuid()` laxer than `z.uuid()`; `sevenQuestionKey` omits the data; the auth prefix still three dependent round trips (`teams` is now joined) — see « The phone » and « M5 — Stats » above · low · S
-- `?tri=` is a French key with English values in a shareable URL — see « The audit tooling itself » above · low · S
-- Delete the bcrypt branch once `password_hash like '$2%'` counts zero (14 on 2026-10-13, not re-run) — see « The passwords the teammates already know » above · low · S
-- `docs/COST.md` is a floor: session `1a3e8cd8` records $0 — see « What the project costs, kept current » above · low · S
-- A real Android in daylight, `docs/DEPLOY.md` §6 (the owner's iPhone is in use) — see « Deployment » above · low · S
-- The dev database, restored from the Neon preview, probably still holds `auditg` and three audit matches — unverified — see « From the UX audit of 2026-10-01 » above · low · S
-
-**5. Questions only the owner can answer**
-
-- « Ask the team whether anybody reads the underline. » — see « M4 — Game mode » above
-- « No per-remark statistics at all. » … « nothing should until somebody decides what the count is *for* »; and for the retro screen, « whether a judgement made from memory a fortnight later is worth recording is a product question » — see « M4 — Game mode » above
-- « Whether 5,0 as a default produces a squad of average players is a question for the owner after a real Sunday » — see « M6 — Ratings & recap » above
-- « Eleven questions for the owner (`S1`–`S11`) are open and must not be answered by a developer. » — `docs/PLAN.md`, the amendment batch — see « From the UX audit of 2026-10-01 » above
-- « Two things about the tab bar that only the owner's phone can answer »: Safari's toolbar taking the first tap, and `overflow-x: hidden` against a fixed bar; the trace is ready — see « The phone » and « The instrument for the questions only the phone can answer » above
-- « Whether « Le moins de buts encaissés » should require a minimum of minutes » — see « M9 — The owner's second backlog » above
-- « The owner adds credit to his OpenRouter account. » — and `PROD_OPENROUTER_API_KEY` was unset on the VPS when last recorded; then « Compare the model's seven against the algorithm's on the same selection » — see « The sixth backlog » above
-- « Optional, the owner's call: the monthly restore test on the VPS (a private age key there). » — see « On the VPS » above
+- The white secondary swatch was already visible in the light theme (it has a border).
+- The composition editor: 6 of 7 posts are tappable on open; the keeper's is under the dock, one scroll
+  away. Fitting the whole pitch above the dock would shrink it to ~250 px on a phone, worse for every tap.
+- The squad table's sort headers are 44 px high and 35 px wide; widening them pushes the table off a phone.
+- The 3-2-1 recap, retro and Latéral substitution were not looked at: no match has been played on a 3-2-1.

@@ -370,6 +370,7 @@ export function AddChange({
       offSheet={{ heading: OFF_SHEET_HEADING_FR, memberIds: offSheetIds }}
       noticesFor={noticesFor}
       leftPitchMemberIds={leftPitchMemberIds}
+      offSheetIsAnnounced
       onConfirm={submit}
     />
   );

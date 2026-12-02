@@ -49,6 +49,7 @@
  * never shows a choice the pitch above it has stopped obeying.
  */
 
+import { useRef } from "react";
 import { useRouter } from "next/navigation";
 
 import { Field, Select, buttonClassName } from "@/components/ui";
@@ -88,6 +89,10 @@ export function SevenControls({
   const go = (next: BestSevenQuery) => {
     router.push(equipeTypeHref(next, competitionParam), { scroll: false });
   };
+  const sevenSelect = useSettledSelect((value) => go({ ...query, seven: parseSeven(value) }));
+  const competitionSelect = useSettledSelect((value) =>
+    go({ ...query, competitionId: value === NONE ? null : value }),
+  );
 
   return (
     <form method="get" action="/stats/equipe-type" className="space-y-3">
@@ -103,7 +108,7 @@ export function SevenControls({
               name={CRITERION_PARAM}
               key={query.seven}
               defaultValue={query.seven}
-              onChange={(event) => go({ ...query, seven: parseSeven(event.target.value) })}
+              {...sevenSelect}
             >
               {SEVEN_KINDS.map((kind) => (
                 <option key={kind} value={kind}>
@@ -131,12 +136,7 @@ export function SevenControls({
                 name={competitionParam}
                 key={query.competitionId ?? NONE}
                 defaultValue={query.competitionId ?? NONE}
-                onChange={(event) =>
-                  go({
-                    ...query,
-                    competitionId: event.target.value === NONE ? null : event.target.value,
-                  })
-                }
+                {...competitionSelect}
               >
                 <option value={NONE}>{ALL_COMPETITIONS_FR}</option>
                 {competitions.map((competition) => (
@@ -160,3 +160,36 @@ export function SevenControls({
     </form>
   );
 }
+
+/**
+ * A `<select>` that navigates once, not once per arrow key (the backlog's desktop-keyboard item). On a
+ * desktop a closed select changes value on ArrowUp/ArrowDown and fires `change` each time, so stepping
+ * from the first criterion to the third loaded two sevens nobody asked for. A choice made with the
+ * pointer, or the OS picker on a phone, still applies at once; arrow steps are held and applied on
+ * Enter or when the field loses focus.
+ */
+function useSettledSelect(commit: (value: string) => void) {
+  const stepping = useRef(false);
+  const pending = useRef<string | null>(null);
+  const flush = () => {
+    if (pending.current !== null) commit(pending.current);
+    pending.current = null;
+    stepping.current = false;
+  };
+  return {
+    onKeyDown: (event: React.KeyboardEvent<HTMLSelectElement>) => {
+      if (STEP_KEYS.has(event.key)) stepping.current = true;
+      else if (event.key === "Enter") flush();
+    },
+    onPointerDown: () => {
+      stepping.current = false;
+    },
+    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+      if (stepping.current) pending.current = event.target.value;
+      else commit(event.target.value);
+    },
+    onBlur: flush,
+  };
+}
+
+const STEP_KEYS = new Set(["ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);

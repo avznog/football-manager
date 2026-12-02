@@ -107,7 +107,7 @@ export function MinutesTable({
                   ) : null}
                   {player.ownGoals > 0 ? (
                     <span className="mt-0.5 block text-xs text-ink-subtle">
-                      {player.ownGoals} csc
+                      {player.ownGoals} but{player.ownGoals > 1 ? "s" : ""} contre son camp
                     </span>
                   ) : null}
                 </th>

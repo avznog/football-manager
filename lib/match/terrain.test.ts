@@ -389,6 +389,21 @@ describe("terrainReview", () => {
     expect(result.canConfirm).toBe(true);
   });
 
+  it("after the match, does not warn about an off-sheet player the screen announces as added", () => {
+    let arranged = terrainRemove(STARTING_SEVEN, "julien");
+    arranged = terrainRemove(arranged, "leo");
+    arranged = terrainPlace(arranged, SLOT.at, "ali");
+    arranged = terrainPlace(arranged, SLOT.mc1, "fabien");
+
+    const result = terrainReview(STARTING_SEVEN, arranged, {
+      slots: ALL_SLOTS,
+      players: PLAYER_INDEX,
+      offSheetIsAnnounced: true,
+    });
+    // The injury is still worth saying; « hors feuille » is the screen's own announcement.
+    expect(result.warnings).toEqual(["Ali est blessé."]);
+  });
+
   it("warns when a player who already came off is sent back on", () => {
     const arranged = terrainPlace(terrainRemove(STARTING_SEVEN, "julien"), SLOT.at, "momo");
     const result = review(arranged, STARTING_SEVEN, ["momo"]);

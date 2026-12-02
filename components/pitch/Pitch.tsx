@@ -81,8 +81,15 @@ export type PitchPointProps = {
  * Pointer events are re-enabled here (the overlay itself lets them through), so a wrapped
  * `<button>` or a drag handle works while the turf below stays clickable.
  */
+/**
+ * The lowest a marker is drawn, in the 0..1000 space. The goalkeeper's slot is stored at y = 60
+ * (`db/reference.ts`), where his disc's name chip sat on the goal line over the drawn goal. Display
+ * only: the stored coordinates, which played matches reference, do not move.
+ */
+const MIN_MARKER_Y = 90;
+
 export function PitchPoint({ x, y, children, className, style }: PitchPointProps) {
-  const { left, top } = toPercentPoint({ x, y });
+  const { left, top } = toPercentPoint({ x, y: Math.max(y, MIN_MARKER_Y) });
   return (
     <div
       className={cn("pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2", className)}

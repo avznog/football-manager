@@ -142,13 +142,15 @@ export function positionsSummaryFr(positions: readonly PreferredPosition[]): str
   // Through `positionLabelFr`, so a code the reference data does not know prints as itself —
   // « Poste principal : LIBERO » — which is this module's existing convention for an unknown code
   // rather than a second French vocabulary to keep in sync.
+  // A no-break space before each colon, as French typesets it: a plain one let a narrow card open a
+  // line with « : Milieu central ».
   if (primary) {
-    parts.push(`Poste principal : ${positionLabelFr(primary)}`);
+    parts.push(`Poste principal\u00a0: ${positionLabelFr(primary)}`);
   }
   if (secondary.length === 1) {
-    parts.push(`poste secondaire : ${positionLabelFr(secondary[0])}`);
+    parts.push(`poste secondaire\u00a0: ${positionLabelFr(secondary[0])}`);
   } else if (secondary.length > 1) {
-    parts.push(`postes secondaires : ${secondary.map(positionLabelFr).join(", ")}`);
+    parts.push(`postes secondaires\u00a0: ${secondary.map(positionLabelFr).join(", ")}`);
   }
 
   if (parts.length === 0) return "Aucun poste préféré indiqué";

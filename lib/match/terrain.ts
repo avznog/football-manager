@@ -387,6 +387,12 @@ export type TerrainReviewOptions = {
   players: PlayerIndex;
   /** Players who have already come off in this match, from the reducer. */
   leftPitchMemberIds?: readonly string[];
+  /**
+   * After the match (the correction screen), bringing on somebody off the sheet adds him to it, and
+   * the screen already says so (« Rémi sera ajouté à la feuille de match… », decision 226). The red
+   * « est hors feuille » warning, game mode's, then said the opposite in the same breath.
+   */
+  offSheetIsAnnounced?: boolean;
 };
 
 /**
@@ -433,6 +439,7 @@ export function terrainReview(
   for (const memberId of diff.comingOn) {
     const flag = terrainFlagFr(memberId, players);
     const name = players.nameOf(memberId);
+    if (flag === "hors feuille" && options.offSheetIsAnnounced) continue;
     if (flag) warnings.push(`${name} est ${flag}.`);
     else if (leftPitch.has(memberId)) warnings.push(`${name} est déjà sorti.`);
   }

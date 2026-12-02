@@ -118,7 +118,8 @@ export function AppShell({
           <Link
             href="/moi"
             aria-label={`Mon profil — ${user.displayName}`}
-            className="flex min-h-11 items-center gap-2 rounded-xl px-1 text-sm font-medium text-ink-muted hover:bg-surface-2 hover:text-ink"
+            // `min-w-11`: on the phone only the avatar shows, and the target was 40 px wide.
+            className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-1 text-sm font-medium text-ink-muted hover:bg-surface-2 hover:text-ink active:bg-surface-2"
           >
             <Avatar name={user.displayName} size="sm" />
             <span className="hidden max-w-32 truncate sm:inline">

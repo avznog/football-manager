@@ -43,10 +43,12 @@ export function statsHref(query: StatsQuery): string {
   return search === "" ? "/stats" : `/stats?${search}`;
 }
 
+// 44 px high, a thumb's target (it was 36), and an `active:` state: a phone has no hover, so a tap
+// that changes nothing visible until the page answers read as a missed tap.
 const CHIP_BASE =
-  "inline-flex min-h-9 items-center rounded-full px-3 text-sm font-medium whitespace-nowrap " +
-  "ring-1 ring-inset transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 " +
-  "focus-visible:outline-accent";
+  "inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium whitespace-nowrap " +
+  "ring-1 ring-inset transition-colors active:scale-[0.97] active:bg-surface-2 " +
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 function Chip({
   href,
@@ -97,7 +99,10 @@ export function CompetitionFilter({
     // gutter is `px-6`, so the bleed follows it or the strip stops 8 px short (decision 227).
     <nav
       aria-label="Filtrer par compétition"
-      className="-mx-4 overflow-x-auto px-4 pb-1 md:-mx-6 md:px-6"
+      // The fade on the right edge says the strip scrolls: « Tou… » cut by the screen with nothing to
+      // show more follows read as the end of the list. `pr-10` lets the last chip scroll clear of it;
+      // from `md:` the strip fits and needs neither.
+      className="-mx-4 overflow-x-auto px-4 pr-10 pb-1 [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] md:-mx-6 md:px-6 md:[mask-image:none]"
     >
       <div className="flex w-max gap-2">
         <Chip

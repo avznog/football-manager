@@ -123,7 +123,12 @@ export default async function StatsPage({ searchParams }: PageProps<"/stats">) {
           }
         />
       ) : (
-        <SeasonCards query={query} stats={stats} shapeGroups={shapeGroups} />
+        <SeasonCards
+          query={query}
+          stats={stats}
+          shapeGroups={shapeGroups}
+          canAmend={team.isCoach}
+        />
       )}
     </PageContainer>
   );
@@ -134,11 +139,13 @@ function SeasonCards({
   query,
   stats,
   shapeGroups,
+  canAmend,
 }: {
   query: StatsQuery;
   stats: Awaited<ReturnType<typeof getSeasonStats>>;
   /** The position groups of the team's formation: which empty posts are still worth a row. */
   shapeGroups: ReadonlySet<string>;
+  canAmend: boolean;
 }) {
   /**
    * A filter that excludes every match leaves nothing to show. Saying that once beats stacking a
@@ -175,6 +182,7 @@ function SeasonCards({
           team={stats.team}
           matchesConsidered={stats.matchesConsidered}
           liveMatches={stats.liveMatches}
+          canAmend={canAmend}
         />
       </div>
 
