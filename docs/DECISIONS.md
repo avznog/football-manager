@@ -9838,3 +9838,20 @@ in-progress run on `main`, because that run now ends in a rollout that migrates.
   `PREVIEW_DATABASE_URL`, `VERCEL_TOKEN`, the variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`,
   `VPS_DEPLOY_ENABLED`, and the backup's `RCLONE_GDRIVE_*` and `AGE_RECIPIENT`. Neon itself is left to the
   owner, as a frozen copy as of the switch.
+
+## 244 — A backup by hand, from GitHub, that is the VPS's own
+
+**2026-12-02.** The owner, after decision 243 removed this repository's backup: « still add a github backup
+workflow that I can trigger manually ». `.github/workflows/backup.yml` (manual only) runs the VPS's backup
+over SSH as `deploy` — `docker exec infra-scheduler backup football-prod`, the same script as the nightly
+run — rather than a second dump path. So it needs no Drive credential and no database password in GitHub,
+and a manual backup is indistinguishable from a nightly one (same folder, age key, retention). vps-infra
+added a per-target lock to the scheduler, so it waits for an overlapping nightly run instead of racing it.
+« SKIPPED » (the VPS not configured) fails the run; the summary carries only the scheduler's output — file
+name, bytes, tables, copies kept.
+
+It uses the deploy key (`VPS_SSH_KEY`). vps-infra notes that `deploy` is in the docker group, hence
+root-equivalent on the VPS, so no key that can deploy can be narrowed. If the owner wants this workflow to
+hold less power than that, the answer is a **separate** key, in `authorized_keys` with
+`command="docker exec infra-scheduler backup football-prod",restrict`: whatever it sends, it can only start
+that backup. Not done — the owner's call.

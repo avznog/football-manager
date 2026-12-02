@@ -587,6 +587,12 @@ Its destination is `FOOTBALL_BACKUP_REMOTE` in `/opt/infra/.env` on the VPS, whi
 vps-infra repository and session. This repository's own backup workflow (decision 238) is gone: it could
 only reach Neon, which is retired, and a GitHub runner cannot reach `pg-shared`.
 
+**A backup now, by hand**: Actions → « backup » → Run workflow (decision 244). It runs the VPS's own
+backup over SSH (`docker exec infra-scheduler backup football-prod`), so the file lands in the same Drive
+folder with the same encryption and retention; the run's summary shows the file name, its size and the
+table count. A « SKIPPED » from the VPS (not configured there) fails the run. Avoid 02:40–02:45 UTC: it
+would wait for the nightly run.
+
 **Restore** (unchanged): `age -d -i <the owner's key> football-prod-….dump.age | pg_restore --no-owner
 --no-privileges --dbname=<an empty database>` with a `pg_restore` 18, never over production, then
 vps-infra's roles script so the app role gets its grants back.

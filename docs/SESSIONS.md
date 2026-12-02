@@ -8066,3 +8066,8 @@ GitHub backup workflows and scripts removed (the VPS backs up since 10:36 UTC). 
 tunnel step per job, tested by hand first (the app role read `football_prod` through it); `import-ratings`
 treats `football_prod` as production. `vercel.json`, both `@vercel/*` packages and the analytics wrapper
 removed. Secrets and variables deleted after the merge. `DEPLOY.md` « Backups » rewritten.
+
+## 2026-12-02 — Manual backup workflow (decision 244)
+
+`backup.yml`, manual: SSH as `deploy`, `docker exec infra-scheduler backup football-prod`, the summary from
+its output, SKIPPED fails. Optional hardening offered to the owner: a separate forced-command key.
