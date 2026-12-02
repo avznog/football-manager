@@ -9788,3 +9788,28 @@ Checked before merging with the local smoke test: a `postgres:18.7` stand-in for
 and app roles and vps-infra's grants, both images built, `deploy.sh dev smoke` end to end — migrations
 applied as the owner, the container healthy on a read-only filesystem, `/api/health` ok, `/connexion` 200,
 the app role reading and writing.
+
+## 242 — The VPS is production; Vercel and Neon are retired
+
+**2026-12-02.** The switch of decision 241 happened today, in this order: lawyer-crm's session restored
+Neon production into `football_prod` again right before it (row counts equal on all 20 tables, checked
+afterwards here against Neon: same teams, users, matches, events, ratings and compositions, and the same
+latest event and rating); the owner pointed both names at the VPS (A records at Gandi, TTL 3 h); vps-infra
+added them to Caddy; Let's Encrypt issued the production certificate once its resolvers' cache of the
+Vercel records expired (dev's waited out a cached NXDOMAIN). The owner paused the Vercel project.
+
+So the workflows lose their Vercel and Neon halves: `migrate-preview` and `deploy-preview` leave `ci.yml`,
+`migrate-production` and `deploy-production` leave `release.yml`, the GitHub release now waits for the VPS
+rollout, and the VPS jobs are no longer gated by `VPS_DEPLOY_ENABLED`. `ci.yml` stops cancelling an
+in-progress run on `main`, because that run now ends in a rollout that migrates.
+
+**Not yet moved, and why it matters:**
+
+- **Backups.** `backup.yml` dumps Neon, which is now a frozen copy, and a GitHub runner cannot reach
+  `pg-shared`. Production on the VPS is backed up only once vps-infra's backup is given a Drive remote
+  (`FOOTBALL_BACKUP_REMOTE`), which waits on the owner's fix of the Drive folder ID. Until then the live
+  data has no off-server backup.
+- **`old-app.yml`** reads `DATABASE_URL`, Neon: its jobs would push stale data to info-radarlocal and must
+  not be run until they run on the VPS or reach `pg-shared` another way.
+- The `DATABASE_URL`, `PREVIEW_DATABASE_URL` and `VERCEL_TOKEN` secrets, `vercel.json`, `@vercel/analytics`
+  and Speed Insights are now dead weight, left for a clean-up once the above is settled.

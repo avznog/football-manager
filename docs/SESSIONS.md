@@ -8051,3 +8051,11 @@ Local smoke test passed (see decision 241). vps-infra keeps our hosts out of Cad
 wrong; corrected within minutes, and lawyer-crm installed the key derived from the private half. Merging
 #293 deployed dev; the v1.8.1 tag deployed prod. Both healthy. `PROD_OPENROUTER_API_KEY` is not set: the
 VPS équipe type falls back to the algorithm until the owner sets it. Next: lawyer-crm restores the Neon data.
+
+## 2026-12-02 — Switched to the VPS (decision 242)
+
+DNS switched by the owner; production served from the VPS over HTTPS (Let's Encrypt), data checked equal
+to Neon's at the switch. Workflows: Vercel and Neon jobs removed, release waits for the VPS rollout, no
+cancellation of `main` runs. CLAUDE.md, DEPLOY and DECISIONS (242) updated. Open: VPS backups (Drive folder
+ID), `old-app.yml` still on Neon, dead Vercel secrets and dependencies, and dev's certificate if not yet
+issued.

@@ -8,18 +8,12 @@
 # rule is now a gate in `release.yml` rather than a generator here. Do not re-add a `tag` job: two
 # things cutting tags is how a tag stops meaning anything.
 #
-# Where the `main` deployment comes from: **this workflow**, with the Vercel CLI. `vercel.json`'s
-# `git.deploymentEnabled` is now `false` for every pattern including `main`, so Vercel's own Git
-# integration issues nothing, ever, and every deployment this project has is one a job below or in
-# `release.yml` asked for. That is deliberate and it buys the ordering: `deploy-preview` runs after
-# `migrate-preview`, so the preview schema is always in place before the preview code that expects
-# it, rather than the two racing on a push the way Vercel's integration made them. The Vercel
-# project's production branch is also parked on a branch nobody pushes, so even a mistake here
-# cannot reach production from `main` (decision 119).
-#
-# A branch that is neither `main` nor a tag deploys nowhere, and now by construction rather than by
-# dashboard state: nothing outside CI can deploy at all, `pull_request` reaches no deploy job below,
-# and `release.yml` only fires on `refs/tags/v*`.
+# Where the `main` deployment comes from: **this workflow**, to **dev** on the VPS
+# (`dev.7orteils.bgonzva.fr`, decision 242): after the checks, `main`'s images are built and rolled
+# out over SSH, migrating the dev database on the VPS first. Production moves only on a tag
+# (`release.yml`). A branch that is neither `main` nor a tag deploys nowhere: `pull_request` reaches no
+# deploy job. Vercel (project paused) and Neon are retired.
+
 name: CI
 
 on:
@@ -27,10 +21,12 @@ on:
     branches: [main]
   pull_request:
 
-# A second push to the same branch makes the first run pointless.
+# A second push to a pull request makes the first run pointless, so it is cancelled. Never on `main`:
+# its run ends in the dev rollout, which migrates the dev database, and a run cancelled half-way
+# through `deploy.sh` would leave dev migrated and not deployed.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # typecheck · lint · vitest, and the browser run. Both live in `checks.yml` because `release.yml`
@@ -38,144 +34,11 @@ jobs:
   checks:
     uses: ./.github/workflows/checks.yml
 
-  # Preview migrations, applied from `main` only, and only once every check above has passed: the
-  # schema must never move ahead of a commit that cannot typecheck (decision 078).
-  #
-  # This is the *preview* database — `PREVIEW_DATABASE_URL`, a separate Neon string from the
-  # production one, because `dev.7orteils.bgonzva.fr` is a real running copy of the app and pointing
-  # it at the season's real statistics is the hazard decision 080 was written to close. Production's
-  # schema moves in `release.yml`, on the tag, and nowhere else.
-  #
-  # It fails loudly when the secret is absent rather than skipping: a migration that silently did not
-  # happen is the thing being prevented.
-  migrate-preview:
-    name: preview migrations
-    needs: [checks]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-
-    # Deliberately *not* the workflow's cancel-in-progress group: a second push must never
-    # interrupt a migration that has already started applying SQL.
-    concurrency:
-      group: migrate-preview
-      cancel-in-progress: false
-
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-
-      # The committed SQL, exactly what the end-to-end job just ran against postgres:18.7 — never
-      # `db:push`, and `db:reset` refuses without ALLOW_REMOTE_RESET, which is set nowhere.
-      - name: apply committed migrations to the preview database
-        env:
-          DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
-        run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "::error::The PREVIEW_DATABASE_URL repository secret is not set, so the preview" \
-                 "schema was not updated. Set it to the pooled Neon string for the preview" \
-                 "database — docs/DEPLOY.md §4."
-            exit 1
-          fi
-          npm run db:migrate
-          # Re-freeze every finished match, so a column a migration just added is filled from the
-          # log rather than left at its default (decision 161). Idempotent: the one writer replaces
-          # each match's cached rows wholesale. `--allow-remote` because here the remote is the target.
-          npm run db:refreeze -- --allow-remote
-
-  # The preview deployment — `dev.7orteils.bgonzva.fr` — issued here because `vercel.json` has turned
-  # Vercel's Git integration off for every branch. Issuing it ourselves is the only way to put it
-  # *after* the migration: Vercel's integration starts building the moment the push lands, so the new
-  # code could answer a request against the old schema for as long as the migration took.
-  #
-  # There is deliberately no `if:` here. It would only repeat `migrate-preview`'s condition, and a job
-  # whose `needs` was skipped is skipped too — so this already runs on a push to `main` and on nothing
-  # else. Adding the guard back would mean two places to keep in agreement for no gain.
-  deploy-preview:
-    name: deploy preview
-    needs: [migrate-preview]
-    runs-on: ubuntu-latest
-
-    # `VERCEL_GIT_COMMIT_REF` is not decoration. The domain `dev.7orteils.bgonzva.fr` is pinned in
-    # Vercel to the git branch `main`, and a branch-pinned domain only ever points at deployments that
-    # claim that branch — it cannot be re-pointed with `vercel alias set`, Vercel refuses outright. So
-    # the deployment has to say it is `main` for the pin to match it. It is set explicitly rather than
-    # left to whatever the CLI infers from the CI environment, because inference is not something this
-    # repository can check. If `dev.` turns out not to move on the first push, the way out is for the
-    # owner to remove the `main` pin from that domain in the dashboard, after which an explicit alias
-    # step becomes possible; docs/DEPLOY.md has the detail.
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
-      VERCEL_GIT_COMMIT_REF: main
-
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      # Pinned to a major: the CLI ships several times a week and its `build`/`deploy --prebuilt`
-      # contract is what this job depends on. A floating `vercel@latest` means a push can fail on a
-      # day nothing in this repository changed. Bump the major deliberately, with a run to prove it.
-      - run: npm i -g vercel@61
-
-      # All three are set today. The guard is for the day one is rotated or deleted: without the org
-      # and project the CLI asks which project this is, finds no terminal, and fails with something
-      # about a missing link that sends the next session looking in the wrong place entirely. The same
-      # shape, and the same reason, as the DATABASE_URL guard above.
-      - name: the Vercel credentials must be set
-        run: |
-          missing=
-          if [ -z "$VERCEL_TOKEN" ]; then missing="$missing VERCEL_TOKEN (a repository secret)"; fi
-          if [ -z "$VERCEL_ORG_ID" ]; then missing="$missing VERCEL_ORG_ID (a repository variable)"; fi
-          if [ -z "$VERCEL_PROJECT_ID" ]; then
-            missing="$missing VERCEL_PROJECT_ID (a repository variable)"
-          fi
-          if [ -n "$missing" ]; then
-            echo "::error::Not set, so the preview was not deployed:$missing." \
-                 "Nothing but CI can deploy this project any more (vercel.json), so an absent" \
-                 "credential means no preview at all — docs/DEPLOY.md §4."
-            exit 1
-          fi
-
-      # `preview`, not `production`, on all three lines below, and no `--prod` anywhere: this job must
-      # be incapable of touching production even if the token would allow it.
-      - name: pull the preview environment
-        run: vercel pull --yes --environment=preview
-
-      # Built here rather than on Vercel so the artifact deployed is the one produced from this commit,
-      # with the preview migration already applied.
-      - name: build
-        run: vercel build
-
-      - name: deploy
-        run: |
-          # `--archive=tgz`: the whole prebuilt tree goes up as one archive, which Vercel counts as one
-          # upload. File by file it is thousands, and the Hobby plan stops every deploy for 24 h after 5000 a
-          # day (« api-upload-free », hit on 2026-12-01 here and in lawyer-crm, which found this fix). One
-          # retry of this step only — the build output is already there — for the « fetch failed » the CLI
-          # has thrown after a finished upload; with the archive a retry costs one upload, not thousands.
-          for attempt in 1 2; do
-            if url=$(vercel deploy --prebuilt --archive=tgz); then break; fi
-            if [ "$attempt" = 2 ]; then exit 1; fi
-            echo "::warning::vercel deploy failed (attempt $attempt), retrying in 30 s."
-            sleep 30
-          done
-          echo "::notice::Deployed ${GITHUB_SHA::7} to preview: $url" \
-               "(dev.7orteils.bgonzva.fr is the domain that points at this environment)."
-
-  # The VPS (decision 241): the dev stack follows `main`, as the Vercel preview above does, until the
-  # owner moves the domain. Switched on by the repository variable VPS_DEPLOY_ENABLED=1; with it unset
-  # both jobs are skipped and nothing else changes. After the checks, never on a pull request.
+  # Dev on the VPS (decision 242): `main`'s images, then the rollout to dev.7orteils.bgonzva.fr, which
+  # migrates the dev database on the VPS first. After the checks, never on a pull request.
   vps-images-dev:
     needs: [checks]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.VPS_DEPLOY_ENABLED == '1'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
       packages: write
