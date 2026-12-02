@@ -220,7 +220,7 @@ describe("pastSectionTitleFr", () => {
    * been played, which is the invention decision 013 refused, one level up.
    */
   it("widens it for a match whose window closed with nothing recorded", () => {
-    expect(pastSectionTitleFr([played, unrecorded])).toBe("Déjà passé");
+    expect(pastSectionTitleFr([played, unrecorded])).toBe("Historique");
   });
 
   it("is only ever rendered over a non-empty list", () => {

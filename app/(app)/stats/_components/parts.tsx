@@ -18,6 +18,7 @@
  *    three words belongs in a `Note` under the card instead (decision 072).
  */
 
+import { competitionRanks } from "@/lib/stats/ranks";
 import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -167,11 +168,15 @@ export function RankedRows<T extends RankedPerson>({
 }) {
   const shown = entries.slice(0, LEADERBOARD_SIZE);
   const folded = entries.slice(LEADERBOARD_SIZE);
+  // Ties share a rank (1, 2, 2, 4), judged on the figure printed — across the fold too.
+  const ranks = competitionRanks(entries.map((entry) => value(entry)));
   const listClass = dense ? undefined : "divide-y divide-border/60";
 
   const row = (entry: T, rank: number) => (
     <li
       key={entry.teamMemberId}
+      // The list's own numbering follows the shared rank, so a screen reader hears what is printed.
+      value={rank}
       className={cn("flex items-center gap-3 px-4", dense ? "py-1.5" : "py-2.5")}
     >
       <span
@@ -198,7 +203,7 @@ export function RankedRows<T extends RankedPerson>({
 
   return (
     <>
-      <ol className={listClass}>{shown.map((entry, index) => row(entry, index + 1))}</ol>
+      <ol className={listClass}>{shown.map((entry, index) => row(entry, ranks[index]!))}</ol>
       {folded.length > 0 ? (
         <details className={cn("group/more", !dense && "border-t border-border/60")}>
           {/* `list-none` drops the native triangle, so the chevron replaces it — the `/moi` pattern.
@@ -216,7 +221,7 @@ export function RankedRows<T extends RankedPerson>({
             start={LEADERBOARD_SIZE + 1}
             className={cn(listClass, !dense && "border-t border-border/60")}
           >
-            {folded.map((entry, index) => row(entry, LEADERBOARD_SIZE + index + 1))}
+            {folded.map((entry, index) => row(entry, ranks[LEADERBOARD_SIZE + index]!))}
           </ol>
         </details>
       ) : null}

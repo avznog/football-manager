@@ -39,6 +39,18 @@ export function ScorePill({ match }: { match: CalendarMatch }) {
   if (match.score === null) return null;
 
   const { goalsFor, goalsAgainst } = match.score;
+
+  // A match still being played has a score and no result: « V » at the fifth minute announced a win
+  // that had not happened. The score alone, said as the current score; « En cours » is beside it.
+  if (match.status === "live") {
+    return (
+      <span className="shrink-0 font-mono text-base font-bold text-ink tabular-nums">
+        <span className="sr-only">Score en cours, </span>
+        {scoreLineFr(goalsFor, goalsAgainst)}
+      </span>
+    );
+  }
+
   const letter = resultLetter(goalsFor, goalsAgainst);
   const variant = letter === "V" ? "success" : letter === "D" ? "danger" : "neutral";
 
