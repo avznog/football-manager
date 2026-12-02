@@ -8059,3 +8059,10 @@ to Neon's at the switch. Workflows: Vercel and Neon jobs removed, release waits 
 cancellation of `main` runs. CLAUDE.md, DEPLOY and DECISIONS (242) updated. Open: VPS backups (Drive folder
 ID), `old-app.yml` still on Neon, dead Vercel secrets and dependencies, and dev's certificate if not yet
 issued.
+
+## 2026-12-02 — VPS backups, info-radarlocal through a tunnel, Vercel cleaned up (decision 243)
+
+GitHub backup workflows and scripts removed (the VPS backs up since 10:36 UTC). `old-app.yml`: an SSH
+tunnel step per job, tested by hand first (the app role read `football_prod` through it); `import-ratings`
+treats `football_prod` as production. `vercel.json`, both `@vercel/*` packages and the analytics wrapper
+removed. Secrets and variables deleted after the merge. `DEPLOY.md` « Backups » rewritten.

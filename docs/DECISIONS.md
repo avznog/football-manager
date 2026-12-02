@@ -9813,3 +9813,28 @@ in-progress run on `main`, because that run now ends in a rollout that migrates.
   not be run until they run on the VPS or reach `pg-shared` another way.
 - The `DATABASE_URL`, `PREVIEW_DATABASE_URL` and `VERCEL_TOKEN` secrets, `vercel.json`, `@vercel/analytics`
   and Speed Insights are now dead weight, left for a clean-up once the above is settled.
+
+## 243 — The VPS backs production up; info-radarlocal reaches it through a tunnel; Vercel's leftovers go
+
+**2026-12-02.** Three consequences of decision 242, at the owner's request.
+
+- **Backups are the VPS's.** vps-infra's scheduler dumps `football_prod` nightly at 02:40 UTC to Google
+  Drive, `gdrive:football-manager-backups/prod` (`FOOTBALL_BACKUP_REMOTE` in `/opt/infra/.env`), age-
+  encrypted, sessions' data excluded, 30 dailies and ~12 monthlies. No folder ID: rclone creates the folder
+  through its own `drive.file` client. vps-infra ran a first real one at once:
+  `football-prod-2026-12-02T1036Z.dump.age`, 167 986 bytes, 20 tables. This repository's
+  `backup.yml`, `backup-restore-test.yml`, `scripts/backup*.sh` and `scripts/compare-schemas.sh`
+  (decision 238) are removed: they could only reach Neon. The monthly restore test is not enabled on the
+  VPS — it would put a private key there, the owner's call.
+- **`old-app.yml` reaches production through an SSH tunnel.** A runner cannot reach `pg-shared`, so each
+  job opens `ssh -L 127.0.0.1:15432:<pg-shared>:5432` as `deploy` with the CI key and pinned host keys, and
+  exports `PROD_DATABASE_URL` with its host rewritten, masked. The scripts are unchanged except
+  `import-ratings-from-old-app.mts`, which now treats a database named `football_prod` as production, so
+  the tunnel's `127.0.0.1` does not read as « local » and skip the `--production` guard. (The workflow runs
+  the latest tag's scripts by default; that guard lands with the next release, and the job passes
+  `--production` regardless.)
+- **Vercel's leftovers**: `vercel.json`, `@vercel/analytics` and `@vercel/speed-insights` (both no-ops off
+  Vercel) with `components/analytics/` and `lib/analytics/`, and the secrets `DATABASE_URL`,
+  `PREVIEW_DATABASE_URL`, `VERCEL_TOKEN`, the variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`,
+  `VPS_DEPLOY_ENABLED`, and the backup's `RCLONE_GDRIVE_*` and `AGE_RECIPIENT`. Neon itself is left to the
+  owner, as a frozen copy as of the switch.
