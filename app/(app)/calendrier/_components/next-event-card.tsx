@@ -29,20 +29,24 @@ export function NextEventCard({ event, now, className }: NextEventCardProps) {
   const title = matchTitle(event);
   const subtitle = matchSubtitle(event);
   const live = event.status === "live";
+  const relative = formatRelativeDays(startsAt, now);
+  const when = formatWhen(startsAt, now);
 
   return (
     <Card className={cn(live ? "border-danger/50" : "border-accent/40", className)}>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <MatchStatusBadge status={event.status} />
-          <span className="text-xs font-medium text-ink-subtle">
-            {formatRelativeDays(startsAt, now)}
-          </span>
+          {/* Not beside « En cours », where « dans 4 jours » contradicts it (a match started early), and
+              not when the date line below already opens with the same word (« aujourd’hui » twice). */}
+          {live || when.toLocaleLowerCase("fr-FR").startsWith(relative.toLocaleLowerCase("fr-FR")) ? null : (
+            <span className="text-xs font-medium text-ink-subtle">{relative}</span>
+          )}
         </div>
 
         <div className="space-y-1">
           <p className="text-sm font-medium text-ink-muted">
-            {capitalizeFirst(formatWhen(startsAt, now))}
+            {capitalizeFirst(when)}
           </p>
           <h2 className="text-2xl leading-tight font-bold tracking-tight text-ink">
             <Link

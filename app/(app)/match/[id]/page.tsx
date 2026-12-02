@@ -55,6 +55,7 @@ import {
 } from "@/lib/calendar/labels";
 import { capitalizeFirst, formatDay, formatTime } from "@/lib/calendar/time";
 import { reopenMatch } from "@/lib/match/actions";
+import { healFinishedMatch } from "@/lib/match/heal";
 import { getMatch, getMatchScore, hasMatchEvents } from "@/lib/match/queries";
 import { MIN_NOTES_FOR_MEAN } from "@/lib/rating/aggregate";
 import { ratingInvitationFr } from "@/lib/rating/labels";
@@ -85,8 +86,13 @@ export async function generateMetadata({ params }: PageProps<"/match/[id]">) {
 export default async function MatchPage({ params }: PageProps<"/match/[id]">) {
   const [{ actor, team }, { id }] = await Promise.all([requireTeamContext(), params]);
 
-  const match = await getMatch(team.id, id);
+  let match = await getMatch(team.id, id);
   if (!match) notFound();
+  // A log that is over under a `live` status: repair it here rather than badge « En cours » and hide
+  // the summary until somebody opens game mode (`lib/match/heal.ts`).
+  if (match.status === "live" && (await healFinishedMatch(team.id, match.id))) {
+    match = (await getMatch(team.id, id)) ?? match;
+  }
 
   const finished = match.status === "finished";
 

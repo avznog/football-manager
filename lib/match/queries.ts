@@ -9,6 +9,7 @@ import "server-only";
  */
 
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { z } from "zod";
 
 import { db } from "@/db/client";
 import { competitions, matchEvents, matches } from "@/db/schema";
@@ -112,6 +113,10 @@ export async function getTeamMatches(teamId: string): Promise<MatchRow[]> {
  * team must come back as "not found", not as a match the caller then forgets to reject.
  */
 export async function getMatch(teamId: string, matchId: string): Promise<MatchRow | null> {
+  // An id from the URL that is not a uuid (`/match/nouveau/composition`, a mistyped link) is « no such
+  // match »: Postgres would refuse the cast and the page would answer 500 instead of 404. Every match
+  // screen reads through here, `getLiveMatch` and `getRetroView` included.
+  if (!z.uuid().safeParse(matchId).success) return null;
   const rows = await db
     .select(MATCH_COLUMNS)
     .from(matches)
@@ -222,4 +227,25 @@ export async function getMatchDeletionHolds(matchId: string): Promise<MatchDelet
 export async function getMatchScore(matchId: string): Promise<MatchScore | null> {
   const scores = await getMatchScores([matchId]);
   return scores.get(matchId) ?? null;
+}
+
+/**
+ * Whether the log holds a final whistle nobody annulled: one existence query, the `hasMatchEvents`
+ * shape. The match page and the calendar use it to repair a `matches.status` left at `live` — the log
+ * says the match is over, the column says it is not, which badged « En cours » and hid « Voir le
+ * résumé » until somebody opened game mode, the only screen that repaired it (decision 113).
+ */
+export async function hasFinalWhistle(matchId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: matchEvents.id })
+    .from(matchEvents)
+    .where(
+      and(
+        eq(matchEvents.matchId, matchId),
+        eq(matchEvents.type, "FINAL_WHISTLE"),
+        sql`not exists (select 1 from "match_events" "v" where "v"."voids_event_id" = "match_events"."id")`,
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
 }

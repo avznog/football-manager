@@ -168,7 +168,10 @@ export function splitTimeline<T extends TimelineItem>(items: readonly T[], now: 
  */
 export function pastSectionTitleFr(past: readonly PastSectionItem[]): string {
   const allPlayed = past.every((event) => event.score !== null);
-  return allPlayed ? "Déjà joué" : "Déjà passé";
+  // Not « Déjà passé »: a match the coach declared over before its date belongs here too, and the
+  // heading then said « past » above a date four days away. « Historique » holds for the played, the
+  // unrecorded and the early-finished alike.
+  return allPlayed ? "Déjà joué" : "Historique";
 }
 
 /** Declared structurally, like `TimelineItem`, so the heading is testable against literals. */

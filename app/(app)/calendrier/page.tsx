@@ -19,6 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageContainer } from "@/components/ui/page-container";
 import { requireTeamContext } from "@/lib/auth/dal";
 import { getCalendar } from "@/lib/calendar/queries";
+import { healFinishedMatch } from "@/lib/match/heal";
 import { pastSectionTitleFr, splitTimeline } from "@/lib/calendar/timeline";
 import { EventRow } from "./_components/event-row";
 import { NextEventCard } from "./_components/next-event-card";
@@ -27,7 +28,11 @@ export const metadata = { title: "Calendrier" };
 
 export default async function CalendarPage() {
   const { team } = await requireTeamContext();
-  const { events } = await getCalendar(team.id);
+  let { events } = await getCalendar(team.id);
+  // The same repair as the match page's, for the one or two matches marked `live` (`heal.ts`).
+  const live = events.filter((event) => event.kind === "match" && event.status === "live");
+  const healed = await Promise.all(live.map((event) => healFinishedMatch(team.id, event.id)));
+  if (healed.some(Boolean)) ({ events } = await getCalendar(team.id));
 
   // One `now` for the whole render, so the pinned card and the sections cannot disagree.
   const now = new Date();
