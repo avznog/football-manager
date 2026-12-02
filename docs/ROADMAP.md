@@ -2859,6 +2859,10 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
       installed by lawyer-crm's session); `/opt/apps/football-manager-{dev,prod}` created as `deploy`.
 - [x] Dev (`main`) and prod (`v1.8.1`) deployed by CI and healthy on the VPS, 2026-12-02, on the migrated
       schema with no data. `VPS_DEPLOY_ENABLED=1`.
-- [ ] lawyer-crm's session dumps Neon dev and prod and restores them (short write freeze).
+- [x] lawyer-crm's session restored Neon prod → `football_prod` and preview → `football_dev` (schemas
+      `public` and `drizzle`, no `sessions` rows), 2026-12-02: row counts equal to Neon on all 20 tables;
+      checked here behind a real session on 3002 and 3003 — calendar, stats and squad render the season.
+      A read-only copy: production keeps writing to Neon, so the prod run is redone during a write
+      freeze right before the switch.
 - [ ] The owner's switch: vps-infra adds the hosts to Caddy, then DNS; then Vercel and Neon retire, and the
       Actions backup is turned off once a VPS backup has landed.
