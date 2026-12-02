@@ -142,14 +142,17 @@ if (url!.includes("-pooler")) {
       "search_path du pooler (COORDINATION.md) et il faut le point d'entrée direct.",
   );
 }
-const isProductionUrl = url!.includes(PRODUCTION_HOST);
+// Production is the VPS's `football_prod` since decision 242, reached from CI through an SSH tunnel on
+// 127.0.0.1 — so the database name says production, not only the old Neon host. Without this the
+// tunnel would read as « local » and skip the `--production` guard.
+const isProductionUrl = url!.includes(PRODUCTION_HOST) || /\/football_prod(\?|$)/.test(url!);
 if (isProductionUrl && !production) {
   refuse(
-    `Cette base est la PRODUCTION (${PRODUCTION_HOST}). Ajoute --production pour l'écrire : ` +
+    `Cette base est la PRODUCTION. Ajoute --production pour l'écrire : ` +
       `c'est la seule copie de la saison (décision 201).`,
   );
 }
-const isLocal = url!.includes("localhost") || url!.includes("127.0.0.1");
+const isLocal = !isProductionUrl && (url!.includes("localhost") || url!.includes("127.0.0.1"));
 if (!isProductionUrl && !isLocal && !url!.includes(PREVIEW_HOST)) {
   refuse(`Cette base n'est ni la production, ni la préproduction, ni locale (${redact(url!)}).`);
 }

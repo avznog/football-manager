@@ -2866,6 +2866,7 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
       freeze right before the switch.
 - [x] The switch, 2026-12-02: prod restored again right before, Caddy, DNS, Vercel paused; workflows now
       deploy only to the VPS (decision 242).
-- [ ] **Backups of the VPS production** — vps-infra's, once the Drive folder ID is fixed; until then none.
-- [ ] `old-app.yml` against the VPS database (it still reads Neon); do not run it meanwhile.
-- [ ] Clean-up: Vercel secrets, `vercel.json`, `@vercel/analytics` / Speed Insights, the Neon secrets.
+- [x] Backups of the VPS production by vps-infra, nightly, first one 2026-12-02 10:36 UTC (decision 243).
+- [x] `old-app.yml` through an SSH tunnel to `pg-shared` (decision 243).
+- [x] Clean-up: Vercel secrets, `vercel.json`, `@vercel/analytics` / Speed Insights, the Neon secrets.
+- [ ] Optional, the owner's call: the monthly restore test on the VPS (a private age key there).

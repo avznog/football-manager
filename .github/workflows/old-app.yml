@@ -26,7 +26,8 @@
 #
 # ## Secrets
 #
-# `DATABASE_URL` — production, already here for `release.yml`.
+# `DATABASE_URL` — built by the « Tunnel » step from `PROD_DATABASE_URL` and the `VPS_*` secrets: the
+# production database is on the VPS since decision 242, reached through an SSH tunnel.
 # `SUPABASE_SERVICE_ROLE_KEY` — writes the old app. Only `push-match` uses it.
 # `SUPABASE_ACCESS_TOKEN` — reads the old app over the Management API. Only `sync-ratings` uses it.
 #
@@ -147,9 +148,49 @@ jobs:
           cache: npm
       - run: npm ci
 
+      # The production database is on the VPS (decision 242), which a runner cannot reach directly:
+      # an SSH tunnel as `deploy`, with this repository's CI key and the pinned host keys, forwards
+      # 127.0.0.1:15432 to `pg-shared` on the `infra` network. `DATABASE_URL` is PROD_DATABASE_URL (the
+      # app role) with its host rewritten to the tunnel, masked before it is exported. Nothing printed
+      # but « tunnel open ».
+      - name: Tunnel to the production database on the VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          PROD_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS PROD_DATABASE_URL; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set — docs/DEPLOY.md « On the VPS »." && exit 1; fi
+          done
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/ssh/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+          cat > "$RUNNER_TEMP/ssh/config" <<EOF
+          Host vps
+            HostName $VPS_HOST
+            User $VPS_USER
+            IdentityFile $RUNNER_TEMP/ssh/key
+            IdentitiesOnly yes
+            UserKnownHostsFile $RUNNER_TEMP/ssh/known_hosts
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ConnectTimeout 20
+            ServerAliveInterval 15
+            ExitOnForwardFailure yes
+          EOF
+          ip=$(ssh -F "$RUNNER_TEMP/ssh/config" vps 'docker inspect -f "{{(index .NetworkSettings.Networks \"infra\").IPAddress}}" pg-shared')
+          ssh -F "$RUNNER_TEMP/ssh/config" -f -N -L "127.0.0.1:15432:$ip:5432" vps
+          url="${PROD_DATABASE_URL/@pg-shared:5432\//@127.0.0.1:15432/}"
+          [ "$url" != "$PROD_DATABASE_URL" ] || { echo "::error::PROD_DATABASE_URL does not point at pg-shared:5432." && exit 1; }
+          echo "::add-mask::$url"
+          echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
+          echo "tunnel open"
+
       - name: Refuse early if a secret or the team is missing
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           TEAM_SLUG: ${{ vars.OLD_APP_TEAM_SLUG }}
         run: |
@@ -157,9 +198,6 @@ jobs:
             echo "::error::Set the repository variable OLD_APP_TEAM_SLUG to the slug of the team" \
                  "info-radarlocal belongs to (les-7-orteils-de-la-main): Settings → Secrets and" \
                  "variables → Actions → Variables." && exit 1
-          fi
-          if [ -z "$DATABASE_URL" ]; then
-            echo "::error::The DATABASE_URL repository secret is not set." && exit 1
           fi
           if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
             echo "::error::The SUPABASE_SERVICE_ROLE_KEY repository secret is not set. Supabase" \
@@ -177,7 +215,6 @@ jobs:
       # pattern is worth not publishing. The array keeps an empty argument from becoming a stray word.
       - name: Push the match
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           TEAM_SLUG: ${{ vars.OLD_APP_TEAM_SLUG }}
           INPUT_COMMIT: ${{ inputs.commit }}
@@ -206,9 +243,49 @@ jobs:
           cache: npm
       - run: npm ci
 
+      # The production database is on the VPS (decision 242), which a runner cannot reach directly:
+      # an SSH tunnel as `deploy`, with this repository's CI key and the pinned host keys, forwards
+      # 127.0.0.1:15432 to `pg-shared` on the `infra` network. `DATABASE_URL` is PROD_DATABASE_URL (the
+      # app role) with its host rewritten to the tunnel, masked before it is exported. Nothing printed
+      # but « tunnel open ».
+      - name: Tunnel to the production database on the VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          PROD_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS PROD_DATABASE_URL; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set — docs/DEPLOY.md « On the VPS »." && exit 1; fi
+          done
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/ssh/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+          cat > "$RUNNER_TEMP/ssh/config" <<EOF
+          Host vps
+            HostName $VPS_HOST
+            User $VPS_USER
+            IdentityFile $RUNNER_TEMP/ssh/key
+            IdentitiesOnly yes
+            UserKnownHostsFile $RUNNER_TEMP/ssh/known_hosts
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ConnectTimeout 20
+            ServerAliveInterval 15
+            ExitOnForwardFailure yes
+          EOF
+          ip=$(ssh -F "$RUNNER_TEMP/ssh/config" vps 'docker inspect -f "{{(index .NetworkSettings.Networks \"infra\").IPAddress}}" pg-shared')
+          ssh -F "$RUNNER_TEMP/ssh/config" -f -N -L "127.0.0.1:15432:$ip:5432" vps
+          url="${PROD_DATABASE_URL/@pg-shared:5432\//@127.0.0.1:15432/}"
+          [ "$url" != "$PROD_DATABASE_URL" ] || { echo "::error::PROD_DATABASE_URL does not point at pg-shared:5432." && exit 1; }
+          echo "::add-mask::$url"
+          echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
+          echo "tunnel open"
+
       - name: Refuse early if a secret or the team is missing
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           TEAM_SLUG: ${{ vars.OLD_APP_TEAM_SLUG }}
@@ -218,9 +295,6 @@ jobs:
                  "info-radarlocal belongs to (les-7-orteils-de-la-main): Settings → Secrets and" \
                  "variables → Actions → Variables." && exit 1
           fi
-          if [ -z "$DATABASE_URL" ]; then
-            echo "::error::The DATABASE_URL repository secret is not set." && exit 1
-          fi
           if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
             echo "::error::The SUPABASE_SERVICE_ROLE_KEY repository secret is not set." && exit 1
           fi
@@ -229,11 +303,10 @@ jobs:
                  "dashboard → account → Access Tokens → Generate new token." && exit 1
           fi
 
-      # `--production` is passed unconditionally: this secret *is* production, and the script refuses
-      # that host without the flag (decision 201). `--commit` is what the box controls.
+      # `--production` is passed unconditionally: the tunnel *is* production, and the script refuses
+      # it without the flag (decision 201). `--commit` is what the box controls.
       - name: Bring the notes over
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           TEAM_SLUG: ${{ vars.OLD_APP_TEAM_SLUG }}
           INPUT_COMMIT: ${{ inputs.commit }}
@@ -251,7 +324,6 @@ jobs:
       # and the step says so rather than failing the half of the job that did its work.
       - name: Copy 7orteils' notes to info-radarlocal
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           TEAM_SLUG: ${{ vars.OLD_APP_TEAM_SLUG }}
           INPUT_COMMIT: ${{ inputs.commit }}
