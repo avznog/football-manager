@@ -8088,3 +8088,9 @@ At the owner's request (via lawyer-crm): `docs/COST.md` gains an « AI developme
 section — $1,922.74 over 14,281 messages on this machine, by model, with the refresh command and the
 list-price caveat. `scripts/cost.mjs` re-run the same day: $1,973.15 for `7054d16c`; both recorded, not
 reconciled by hand.
+
+## 2026-12-03 — Time spent
+
+At the owner's request (via intercom): `docs/COST.md` « Time spent », from `session_time.py` — the owner
+7.7 h, Claude 59.0 h in the main session, subagents 29.7 h (30-minute cut-off; 6.1 / 54.5 / 29.4 at 15),
+2026-09-23 → 2026-12-03 on this machine only, a minimum.

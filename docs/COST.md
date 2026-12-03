@@ -26,6 +26,34 @@ session `7054d16c` alone. The two count differently — tokscale sums priced mes
 `cost.mjs` reads each session's own running `totalCostUSD` — and neither figure is adjusted to match the
 other. Both are the same order of magnitude, and both are list price.
 
+## Time spent — measured 2026-12-03
+
+| | idle cut-off 30 min | idle cut-off 15 min |
+|---|---:|---:|
+| **The owner** (327 messages, 25 days) | **7.7 h** | 6.1 h |
+| **Claude, main sessions** | **59.0 h** | 54.5 h |
+| **Claude, subagents** (alongside the main sessions) | **29.7 h** | 29.4 h |
+
+From Claude Code's own transcripts on this machine (Linux, `/home/bgonzva`), which run from
+**2026-09-23 to 2026-12-03**, exactly the span of the git history (first commit 2026-09-23, 277 commits
+on 24 days). Asked for by the owner, relayed by the intercom session, so the projects are measured alike.
+
+**A minimum, like the cost above.** Only one session's transcript is on this disk: the macOS sessions in
+the table below, and any transcript Claude Code has since deleted, are not counted. **Time outside Claude
+Code is not counted at all**: reading the app on a phone, talking to the team, a dashboard opened by hand.
+
+**The method**, from the script's docstring: every gap between two consecutive entries of a transcript
+goes to whoever held the turn. A gap ending at a message the owner sent (a typed prompt, a slash or `!`
+command, a mid-turn message) is his time: reading the reply, then thinking and typing. Any other gap is
+Claude's: thinking, tool calls, waiting on its own commands. A gap longer than the cut-off counts for
+nobody. His time is the union across sessions, so switching between two is not counted twice; Claude's
+main-session time is a plain sum; subagent time is reported apart because it runs in parallel.
+
+Refresh:
+
+    python3 -I ~/.local/share/claude-time/session_time.py /home/bgonzva/Documents/github/avznog/football-manager --idle 30
+    python3 -I ~/.local/share/claude-time/session_time.py /home/bgonzva/Documents/github/avznog/football-manager --idle 15
+
 
 **`7054d16c` re-measured 2026-11-30** (`main` at `0396bb2`, version 1.6.0, 256 commits, 248 merged pull
 requests; the script now finds only that transcript on this machine, so the other rows keep their
