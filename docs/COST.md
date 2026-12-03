@@ -1,5 +1,32 @@
 # COST.md — what this project has cost, and what that number is not
 
+## AI development cost (tokscale) — measured 2026-12-03
+
+**$1,922.74** across **14,281** assistant messages, for the `football-manager` workspace on this machine
+(Linux, `/home/bgonzva`), worktrees folded in. Asked for by the owner, relayed by the lawyer-crm session,
+so the projects are measured the same way.
+
+| Model | Cost (USD) | Messages |
+|---|---:|---:|
+| `claude-opus-5` | 1,350.03 | 10,731 |
+| `claude-opus-5-5` | 565.35 | 3,381 |
+| `claude-sonnet-4-5` | 7.36 | 169 |
+| **Total** | **1,922.74** | **14,281** |
+
+Refresh it with, keeping the entries whose `workspaceKey` is this repository's path:
+
+    npx tokscale@latest --light --group-by workspace,model --merge-worktrees --no-spinner --json
+
+**tokscale prices tokens at API list prices**, so this is an estimate of what the same work would cost on
+the API, **not what was actually paid** on a subscription. Like `scripts/cost.mjs` below, it reads only
+the local session logs, so it sees this machine only (the macOS sessions are not in it).
+
+It does not agree to the cent with `scripts/cost.mjs`: the same day that script reports **$1,973.15** for
+session `7054d16c` alone. The two count differently — tokscale sums priced messages per workspace,
+`cost.mjs` reads each session's own running `totalCostUSD` — and neither figure is adjusted to match the
+other. Both are the same order of magnitude, and both are list price.
+
+
 **`7054d16c` re-measured 2026-11-30** (`main` at `0396bb2`, version 1.6.0, 256 commits, 248 merged pull
 requests; the script now finds only that transcript on this machine, so the other rows keep their
 2026-10-28 values). Originally measured on **2026-10-28**, with `main` at `509186a` (version `1.2.0`, 227 commits, 221 merged pull
@@ -24,7 +51,7 @@ rots.
 
 | session | machine | where it ran | cost (USD) |
 |---|---|---|---|
-| `7054d16c` | Linux | the main checkout | 1848.66 (2026-12-01) |
+| `7054d16c` | Linux | the main checkout | 1973.15 (2026-12-03) |
 | `e0c60542` | macOS | the main checkout, 2026-09-22 → 2026-10-06 | 529.93 |
 | `62dacd8d` | Linux | worktree `binary-spinning-hickey` | 152.34 |
 | `efba1c3d` | Linux | worktree `ux-analyser` | 96.63 |
@@ -33,7 +60,7 @@ rots.
 | `a677bdb5` | Linux | a `.claude/worktrees/*` agent, 2026-10-16 | 2.88 |
 | `81055d9b` | Linux | `tmp/football-manager` | 0.01 |
 | `1a3e8cd8` | macOS | the main checkout, 2026-10-09 → 2026-10-13 | 0.00 — **reported, not real** |
-| **total** | | **9 sessions** | **2665.44** |
+| **total** | | **9 sessions** | **2789.93** |
 
 The Linux machine is **$1684.24 (76 %)** and the macOS machine **$529.93 (24 %)**. The macOS rows are
 the 2026-10-14 run there and are carried unchanged: this refresh ran on the Linux machine, which can
