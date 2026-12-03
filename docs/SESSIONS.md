@@ -8094,3 +8094,10 @@ reconciled by hand.
 At the owner's request (via intercom): `docs/COST.md` « Time spent », from `session_time.py` — the owner
 7.7 h, Claude 59.0 h in the main session, subagents 29.7 h (30-minute cut-off; 6.1 / 54.5 / 29.4 at 15),
 2026-09-23 → 2026-12-03 on this machine only, a minimum.
+
+## 2026-12-03 — Cost and time per machine
+
+At the owner's standing request (via lawyer-crm): `docs/COST.md`'s tokscale and time sections are now one
+row per machine, the total the sum of the rows, each session refreshing only its own machine's row (Linux
+filled, the Mac « to be measured on the Mac »), with a Bedrock eu. ≈ +10 % column. To refresh at the end of
+each feature batch or before a release, in the same PR.

@@ -1,45 +1,56 @@
 # COST.md — what this project has cost, and what that number is not
 
-## AI development cost (tokscale) — measured 2026-12-03
+## AI development cost (tokscale), per machine
 
-**$1,922.74** across **14,281** assistant messages, for the `football-manager` workspace on this machine
-(Linux, `/home/bgonzva`), worktrees folded in. Asked for by the owner, relayed by the lawyer-crm session,
-so the projects are measured the same way.
+The owner works on two machines, and tokscale only reads the transcripts of the machine it runs on, so
+**one row per machine**: each machine's transcripts hold only its own sessions, so the **total is the sum
+of the rows** with nothing counted twice. **A session refreshes only the row of the machine it runs on**,
+at the end of a feature batch or before a release, in the same PR as the work.
+
+| Machine | Measured | Period covered | Cost, list price | Bedrock eu. ≈ +10 % | Messages |
+|---|---|---|---:|---:|---:|
+| Linux (`benjamingonzva`) | 2026-12-03 | 2026-09-23 → 2026-12-03 | $1,922.74 | ≈ $2,115 | 14,281 |
+| Mac | *to be measured on the Mac* | — | — | — | — |
+| **Total** | | | **$1,922.74 — partial, Mac missing** | **≈ $2,115** | **14,281** |
+
+By model, Linux, 2026-12-03:
 
 | Model | Cost (USD) | Messages |
 |---|---:|---:|
 | `claude-opus-5` | 1,350.03 | 10,731 |
 | `claude-opus-5-5` | 565.35 | 3,381 |
 | `claude-sonnet-4-5` | 7.36 | 169 |
-| **Total** | **1,922.74** | **14,281** |
 
-Refresh it with, keeping the entries whose `workspaceKey` is this repository's path:
+Refresh, keeping the entries whose `workspaceKey` is this repository's path on that machine (on Linux
+`/home/bgonzva/Documents/github/avznog/football-manager`; the Mac's path differs):
 
     npx tokscale@latest --light --group-by workspace,model --merge-worktrees --no-spinner --json
 
 **tokscale prices tokens at API list prices**, so this is an estimate of what the same work would cost on
-the API, **not what was actually paid** on a subscription. Like `scripts/cost.mjs` below, it reads only
-the local session logs, so it sees this machine only (the macOS sessions are not in it).
+the API, **not what was actually paid** on a subscription; the Bedrock column adds the ≈ 10 % of its
+regional (eu.) endpoints. Never `tokscale submit` or `login` to merge the machines: that uploads usage
+data to a third-party server, which the owner has not agreed to.
 
-It does not agree to the cent with `scripts/cost.mjs`: the same day that script reports **$1,973.15** for
-session `7054d16c` alone. The two count differently — tokscale sums priced messages per workspace,
-`cost.mjs` reads each session's own running `totalCostUSD` — and neither figure is adjusted to match the
-other. Both are the same order of magnitude, and both are list price.
+It does not agree to the cent with `scripts/cost.mjs` (further down): the same day that script reports
+**$1,973.15** for session `7054d16c` on Linux. tokscale sums priced messages per workspace, `cost.mjs`
+reads each session's own running `totalCostUSD`; neither is adjusted to match the other.
 
-## Time spent — measured 2026-12-03
+## Time spent, per machine
 
-| | idle cut-off 30 min | idle cut-off 15 min |
-|---|---:|---:|
-| **The owner** (327 messages, 25 days) | **7.7 h** | 6.1 h |
-| **Claude, main sessions** | **59.0 h** | 54.5 h |
-| **Claude, subagents** (alongside the main sessions) | **29.7 h** | 29.4 h |
+Same rule as the cost: one row per machine, each session refreshes only its own.
 
-From Claude Code's own transcripts on this machine (Linux, `/home/bgonzva`), which run from
-**2026-09-23 to 2026-12-03**, exactly the span of the git history (first commit 2026-09-23, 277 commits
-on 24 days). Asked for by the owner, relayed by the intercom session, so the projects are measured alike.
+| Machine | Measured | Period covered | The owner (30 min · 15 min) | Claude, main (30 · 15) | Subagents (30 · 15) |
+|---|---|---|---:|---:|---:|
+| Linux (`benjamingonzva`) | 2026-12-03 | 2026-09-23 → 2026-12-03 | **7.7 h** · 6.1 h, 327 msgs | **59.0 h** · 54.5 h | **29.7 h** · 29.4 h |
+| Mac | *to be measured on the Mac* | — | — | — | — |
+| **Total** | | | **7.7 h** · 6.1 h | **59.0 h** · 54.5 h | **29.7 h** · 29.4 h |
 
-**A minimum, like the cost above.** Only one session's transcript is on this disk: the macOS sessions in
-the table below, and any transcript Claude Code has since deleted, are not counted. **Time outside Claude
+*Total = sum of machines, partial until the Mac row exists. The owner's hours are a union within one
+machine; summing two machines may slightly overcount an hour he spent on both at once.* The Linux period
+matches the git history (first commit 2026-09-23, 277 commits on 24 days).
+
+**A minimum, like the cost above.** A row counts only the transcripts still on that machine's disk: one
+deleted by Claude Code's clean-up is gone from both figures. **Time outside Claude
 Code is not counted at all**: reading the app on a phone, talking to the team, a dashboard opened by hand.
 
 **The method**, from the script's docstring: every gap between two consecutive entries of a transcript
