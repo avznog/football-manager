@@ -8081,3 +8081,10 @@ on a malformed id, ranks among ties (`competitionRanks`). Polish (this PR): chip
 tap feedback and a scroll fade, calendar titles on two lines and « aux » / « au », copy for players who
 cannot act, archive buttons, the match bar at 10 – 10, the keeper chip, the post-match « hors feuille »,
 the équipe-type selects on a keyboard. ROADMAP's triaged section closed.
+
+## 2026-12-03 — AI development cost with tokscale
+
+At the owner's request (via lawyer-crm): `docs/COST.md` gains an « AI development cost (tokscale) »
+section — $1,922.74 over 14,281 messages on this machine, by model, with the refresh command and the
+list-price caveat. `scripts/cost.mjs` re-run the same day: $1,973.15 for `7054d16c`; both recorded, not
+reconciled by hand.
