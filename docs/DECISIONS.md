@@ -9914,3 +9914,46 @@ IDs do not match, get the team by the name »; everybody in the team sees it.
 The FSGT's scores are never written into the app's own matches, and the two are not reconciled.
 Nothing is posted to the FSGT. No scraping beyond the pages above, and no request made on a reader's
 behalf more than once in 12 h per page.
+
+## 246 — The « FSGT » tab, one competition at a time; a local check on dev data before every merge
+
+**2026-12-09.** The owner's backlog 7.
+
+**The tab.**
+- « FSGT » is the fifth tab, before « Moi », for a team linked to the FSGT only (`navItemsFor`). It
+  replaces the « Championnat » page at the same address.
+- At the top, a filter, the same control as `/stats`' (its `Chip`, exported). There is one chip per
+  competition the group's teams play, the league and each cup separately, as the owner chose. The
+  headings are folded into keys by `competitionKeyOf`: `championnat`, `challenge`, `coupe-or`,
+  `coupe-argent`, `coupe-bronze`, or a slug for anything unforeseen.
+- **Championnat** shows the FSGT's own table, then « Les équipes en chiffres » (goals scored and
+  conceded per match, the last five), then the rounds.
+- **Challenge d'automne** ranks the group's teams by their IDF rank, with their four ties and the cup
+  they qualified for.
+- **A knockout cup** shows each group team that plays it, its ties, and whether it is out.
+- The figures are computed from each team's own FSGT page: the group page holds only the league. That
+  costs one fetch per team, a second apart, on the first visit after the cache ages; a loading screen
+  says so. The computation is checked against the FSGT: our league figures computed from our matches
+  equal the official table (7 · 3 2 2 · 26–24).
+
+**The team page.**
+- « Sa saison » lists the played matches first, newest first, then the rest of the season, next first.
+- Each line names only his opponent (« contre X » at home, « à X » away), with the score from his side.
+- « Contre nous » reads from our side and names nobody, including in the archived seasons it already
+  listed.
+
+**« FC Copains du Dimanche: aucune archive ».** It was not a matching problem: the owner was on
+**dev**, and the archives had only ever been importable into production. `fsgt-archives.yml` now takes
+a target, prod or dev. The name matches: their 2025/26 matches are in the archive under exactly that
+name.
+
+**The browser suite never reaches the FSGT.** `FSGT_OFFLINE=1`, set by Playwright's web server, makes
+the fetcher refuse, so the pages come only from the cache the fixture fills.
+
+**« Avant de pousser sur la dev, lance une version locale avec les datas de la DB de dev, et
+demande-moi de valider ».**
+- A merge to `main` deploys dev. Before one, the branch runs at http://localhost:3720 on a copy of
+  `football_dev`, and the owner says « ok ».
+- The copy is made by `scripts/pull-dev-db.sh`: an SSH stream, read-only, as the dev owner role, with
+  sessions left out, restored with `pg_restore` 18.7 in a container.
+- It is written into `CLAUDE.md`'s definition of done.

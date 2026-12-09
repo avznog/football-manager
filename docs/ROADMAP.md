@@ -2912,3 +2912,11 @@ tracked here. The unchecked lines above stay as history; this section is the sta
 - [x] « L'adversaire » on a match page; links from `/stats` and the calendar.
 - [x] The coach links the team in « Championnat FSGT » on `/equipe` (decision 245, migration 0019).
 - [ ] Production: link 7orteils (e=14933, g=7870) and run **fsgt-archives** once with « commit ».
+
+## Backlog 7 — the FSGT tab, the team page, local validation — 2026-12-09
+
+- [x] « FSGT » tab with a chip per competition (decision 246).
+- [x] Team page: played first, then the calendar; only the opponent per line; « Contre nous » from our side.
+- [x] Archives importable into dev (the « FC Copains » report).
+- [x] `scripts/pull-dev-db.sh` and the local validation rule in CLAUDE.md.
+- [ ] After merge: run **fsgt-archives** on dev (and on prod after the release), with « commit ».

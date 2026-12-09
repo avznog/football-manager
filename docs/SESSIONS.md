@@ -8110,3 +8110,10 @@ response, queries, labels), migration 0019, `/championnat`, `/championnat/equipe
 `e2e/championnat.spec.ts` (cache pre-filled, no network). Checked against the live site: our table equals
 the FSGT's row for row; 2025/26 archive imported locally (6,949 matches, our team in 21, every league
 opponent found). Found on the way: React resets a refused form, so the FSGT form returns what was typed.
+
+## 2026-12-09 — Backlog 7 (decision 246)
+
+FSGT tab (nav item, chips, per-competition views, `lib/fsgt/competitions.ts` + tests), team page reworked,
+`scripts/pull-dev-db.sh`, `fsgt-archives.yml` target prod|dev, `FSGT_OFFLINE` for Playwright, CLAUDE.md's
+validation rule. The « no archives » report was dev having none imported. Validated locally on a dev copy
+before merging.
