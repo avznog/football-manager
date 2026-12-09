@@ -99,7 +99,7 @@ export default async function OpponentPage({ params }: PageProps<"/championnat/e
         ) : null}
         {view.headToHead.archives.length > 0 ? (
           <section className="border-t border-border/60 py-2">
-            <h3 className="px-4 text-xs font-semibold text-ink-muted uppercase">Les saisons passées</h3>
+            <h3 className="px-4 text-xs font-semibold text-ink-muted uppercase">La saison dernière</h3>
             <ArchivedList matches={view.headToHead.archives} norm={view.norm} fromOurSide showSeason />
           </section>
         ) : null}
@@ -108,13 +108,13 @@ export default async function OpponentPage({ params }: PageProps<"/championnat/e
       <SeasonCard view={view} />
 
       <Card
-        title="Ses saisons passées"
+        title="La saison dernière"
         description="Les archives de la FSGT, retrouvées par le nom de l’équipe : une équipe qui a changé de nom n’y est pas, deux équipes du même nom y sont mêlées."
         className="lg:col-span-2"
         flush
       >
         {view.archives.length === 0 ? (
-          <p className="px-4 pb-4 text-sm text-ink-muted">Aucun match de ce nom dans les archives.</p>
+          <p className="px-4 pb-4 text-sm text-ink-muted">Aucun match de ce nom dans les archives de la saison dernière.</p>
         ) : (
           view.archives.map((season) => (
             <details key={season.season} className="group/more border-t border-border/60">
