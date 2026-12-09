@@ -9957,3 +9957,7 @@ demande-moi de valider ».**
 - The copy is made by `scripts/pull-dev-db.sh`: an SSH stream, read-only, as the dev owner role, with
   sessions left out, restored with `pg_restore` 18.7 in a container.
 - It is written into `CLAUDE.md`'s definition of done.
+
+**Amended the same day**: the owner wants **only the last season's archive** (« we only need the archive
+of the last season, so 2025-2026 »). The importer and `fsgt-archives.yml` take the last archived season
+by default (≈ 300 pages, five minutes); `--season` and `--all` remain for anything else.

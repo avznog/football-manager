@@ -2,9 +2,9 @@
 # opponents' past seasons on the « Championnat » pages. Manual only: the archives are static, so it is
 # run once, then with one season when the FSGT archives a new one.
 #
-# The script (`scripts/import-fsgt-archives.mts`) reads one FSGT page a second — the whole archive is a
-# few thousand pages, about two hours — and skips groups already imported, so a run that stops is simply
-# run again. Dry run unless « commit » is ticked. The production database is reached through the same
+# The script (`scripts/import-fsgt-archives.mts`) reads one FSGT page a second and, by default, only the
+# last archived season (2025/26: about 300 pages, five minutes) — the owner needs no more. It skips groups
+# already imported, so a run that stops is simply run again. Dry run unless « commit » is ticked. The production database is reached through the same
 # SSH tunnel as `old-app.yml`; the job prints counts and the FSGT's group labels, never a credential.
 name: fsgt-archives
 
@@ -18,7 +18,7 @@ on:
         default: prod
         options: [prod, dev]
       seasons:
-        description: "FSGT season ids, space-separated (21 is 2025/26). Empty = every archived season."
+        description: "FSGT season ids, space-separated (21 is 2025/26). Empty = the last archived season only."
         required: false
         type: string
         default: ""
@@ -39,7 +39,7 @@ jobs:
   import:
     name: FSGT archives → ${{ inputs.target }}
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

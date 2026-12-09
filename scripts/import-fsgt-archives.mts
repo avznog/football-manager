@@ -3,14 +3,18 @@
  * so an opponent's past seasons can be shown on his page, found by name.
  *
  * ```bash
- *   DATABASE_URL='…' npx tsx --conditions=react-server scripts/import-fsgt-archives.mts            # dry run, every season
+ *   DATABASE_URL='…' npx tsx --conditions=react-server scripts/import-fsgt-archives.mts            # dry run, the last archived season
  *   … --season 21                       # one season (the FSGT's id: 21 is 2025/26)
+ *   … --all                             # every archived season, from 2006/07 (about 1.5 h)
  *   … --max-groups 3                    # a smoke test
  *   … --commit                          # write
  *   … --commit --production             # write to production (`football_prod`)
  * ```
  *
  * ## What it does
+ *
+ * By default it imports **only the last archived season** — the owner: « we only need the archive of the
+ * last season, so 2025-2026 » (2026-12-09). `--season` picks others, `--all` takes every one.
  *
  * For each archived season (`archive.php`, from 2006/07; 2020/21 does not exist), it reads the index of
  * its groups, keeps the 7-a-side ones, downloads each group page **one a second**
@@ -70,6 +74,7 @@ const home = await fetchFsgtPage(`${FSGT_BASE}/archive.php`);
 if (!home.ok) refuse(`La page des archives n'a pas répondu (${home.reason}).`);
 let seasons = parseArchiveSeasons(home.html);
 if (onlySeasons.length > 0) seasons = seasons.filter((season) => onlySeasons.includes(season.id));
+else if (!args.includes("--all")) seasons = seasons.slice(-1);
 if (seasons.length === 0) refuse("Aucune saison d'archive à lire.");
 
 const done = new Set(
