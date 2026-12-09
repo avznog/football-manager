@@ -35,6 +35,7 @@ import {
   competitions,
   formationSlots,
   formations,
+  fsgtPages,
   positions,
   teamMembers,
   teams,
@@ -78,7 +79,34 @@ async function main(): Promise<void> {
   if (!process.argv.includes("--keep")) await pruneOldFixtures();
   await ensureReferenceData();
   const fixture = await createTeam(RUN_ID);
+  if (process.argv.includes("--fsgt")) await linkToFsgt(fixture.team.id);
   await write(`${JSON.stringify(fixture)}\n`);
+}
+
+/**
+ * `--fsgt` (`championnat.spec.ts`): the team is linked to the FSGT ids of the saved pages, and the
+ * cache holds those pages already parsed and fresh, so the spec never reaches the real site — a browser
+ * test must not depend on an association's server being up (decision 245).
+ */
+async function linkToFsgt(teamId: string): Promise<void> {
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { parseCalendarPage, parseChallengeTable } = await import("../../lib/fsgt/parse");
+  const { FSGT_CHALLENGE_URL, fsgtGroupUrl, fsgtTeamUrl } = await import("../../lib/fsgt/urls");
+  const fixture = (name: string) => readFileSync(join(process.cwd(), "lib", "fsgt", "__fixtures__", name), "utf8");
+
+  await db.update(teams).set({ fsgtTeamId: 14933, fsgtGroupId: 7870 }).where(eq(teams.id, teamId));
+  const pages = [
+    { url: fsgtTeamUrl(14933), parsed: parseCalendarPage(fixture("team-e14933.html")) },
+    { url: fsgtGroupUrl(7870), parsed: parseCalendarPage(fixture("group-g7870.html")) },
+    { url: FSGT_CHALLENGE_URL, parsed: parseChallengeTable(fixture("challenge-ranking.html")) },
+  ];
+  for (const page of pages) {
+    await db
+      .insert(fsgtPages)
+      .values({ url: page.url, fetchedAt: new Date(), parsed: page.parsed, ok: true })
+      .onConflictDoUpdate({ target: fsgtPages.url, set: { fetchedAt: new Date(), parsed: page.parsed, ok: true } });
+  }
 }
 
 /* -------------------------------------------------------------------------- */

@@ -355,6 +355,21 @@ export function parseArchiveIndex(html: string): FsgtArchiveGroup[] {
   return groups;
 }
 
+/**
+ * The archived seasons the FSGT offers (`archive.php`): `{ id: 21, label: "2025/26" }`. 2020/21 is not
+ * among them — the season Covid stopped.
+ */
+export function parseArchiveSeasons(html: string): { id: number; label: string }[] {
+  const seasons: { id: number; label: string }[] = [];
+  for (const match of html.matchAll(/href="archive\.php\?s=(\d+)"[^>]*>\s*Saison\s*(\d{2})\/(\d{2})/gi)) {
+    const start = 2000 + Number(match[2]);
+    if (!seasons.some((season) => season.id === Number(match[1]))) {
+      seasons.push({ id: Number(match[1]), label: `${start}/${match[3]}` });
+    }
+  }
+  return seasons;
+}
+
 /** « 2025/26 » for a season whose matches start in the autumn of 2025, from the first match's date. */
 export function seasonOf(matches: readonly Pick<FsgtMatch, "date">[]): string | null {
   const first = [...matches].map((match) => match.date).sort()[0];

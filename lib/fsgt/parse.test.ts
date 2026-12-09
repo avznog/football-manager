@@ -173,3 +173,30 @@ describe("the French labels", async () => {
     expect(fsgtOutcomeFor(penalty, normalizeTeamName(penalty.home.name), normalizeTeamName)).toBeNull();
   });
 });
+
+describe("the archive's seasons", async () => {
+  const { parseArchiveSeasons } = await import("./parse");
+  it("lists them with the FSGT's ids, 2020/21 absent", () => {
+    const seasons = parseArchiveSeasons(fixture("archive-home.html"));
+    expect(seasons[0]).toEqual({ id: 2, label: "2006/07" });
+    expect(seasons.at(-1)).toEqual({ id: 21, label: "2025/26" });
+    expect(seasons).toHaveLength(19);
+    expect(seasons.some((season) => season.label === "2020/21")).toBe(false);
+  });
+});
+
+describe("fsgtIdFromLink", async () => {
+  const { fsgtIdFromLink } = await import("./urls");
+  it("takes the id from a pasted FSGT link, the old address and a bare number", () => {
+    expect(fsgtIdFromLink("https://www.footfsgtidf.org/calendriers.php?e=14933", "e")).toBe(14933);
+    expect(fsgtIdFromLink(" http://www.footidf.fr/calendriers.php?e=14933 ", "e")).toBe(14933);
+    expect(fsgtIdFromLink("https://www.footfsgtidf.org/calendriers.php?g=7870#bas", "g")).toBe(7870);
+    expect(fsgtIdFromLink("7870", "g")).toBe(7870);
+  });
+
+  it("refuses another site, the other key, and nonsense", () => {
+    expect(fsgtIdFromLink("https://evil.example/calendriers.php?e=1", "e")).toBeNull();
+    expect(fsgtIdFromLink("https://www.footfsgtidf.org/calendriers.php?g=7870", "e")).toBeNull();
+    expect(fsgtIdFromLink("pas un lien", "e")).toBeNull();
+  });
+});

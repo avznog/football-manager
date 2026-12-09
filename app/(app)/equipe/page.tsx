@@ -5,19 +5,22 @@ import { requireTeamContext } from "@/lib/auth/dal";
 import { getTeamCompetitions } from "@/lib/competition/queries";
 import { countMatchesFollowingShape } from "@/lib/formation/change";
 import { getSelectableFormations, getTeamFormation } from "@/lib/formation/queries";
+import { getFsgtLink } from "@/lib/fsgt/queries";
+import { fsgtGroupUrl, fsgtTeamUrl } from "@/lib/fsgt/urls";
 import { invitesReadOnlyFr, staffCardFr } from "@/lib/team/labels";
 import { getActiveInvites, getSquad } from "@/lib/team/queries";
 import { CompetitionManager } from "./competition-manager";
 import { InviteManager } from "./invite-manager";
 import { MemberRow } from "./member-row";
 import { FormationSettings } from "./formation-settings";
+import { FsgtSettings } from "./fsgt-settings";
 import { TeamSettings } from "./team-settings";
 
 export const metadata = { title: "Équipe" };
 
 export default async function TeamPage() {
   const { team } = await requireTeamContext();
-  const [squad, activeInvites, competitions, formation, formations, upcomingMatches] =
+  const [squad, activeInvites, competitions, formation, formations, upcomingMatches, fsgt] =
     await Promise.all([
       getSquad(team.id),
       team.isCoach ? getActiveInvites(team.id) : Promise.resolve([]),
@@ -25,6 +28,7 @@ export default async function TeamPage() {
       getTeamFormation(team.id),
       team.isCoach ? getSelectableFormations() : Promise.resolve([]),
       team.isCoach ? countMatchesFollowingShape(team.id) : Promise.resolve(0),
+      team.isCoach ? getFsgtLink(team.id) : Promise.resolve(null),
     ]);
 
   const players = squad.filter((member) => member.isPlayer);
@@ -119,6 +123,11 @@ export default async function TeamPage() {
               upcomingMatches={upcomingMatches}
             />
           ) : null}
+          <FsgtSettings
+            teamId={team.id}
+            teamLink={fsgt ? fsgtTeamUrl(fsgt.teamId) : null}
+            groupLink={fsgt ? fsgtGroupUrl(fsgt.groupId) : null}
+          />
           <TeamSettings
             teamId={team.id}
             name={team.name}

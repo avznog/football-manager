@@ -1,0 +1,95 @@
+# Imports the FSGT Île-de-France's archived 7-a-side matches into production (decision 245), for the
+# opponents' past seasons on the « Championnat » pages. Manual only: the archives are static, so it is
+# run once, then with one season when the FSGT archives a new one.
+#
+# The script (`scripts/import-fsgt-archives.mts`) reads one FSGT page a second — the whole archive is a
+# few thousand pages, about two hours — and skips groups already imported, so a run that stops is simply
+# run again. Dry run unless « commit » is ticked. The production database is reached through the same
+# SSH tunnel as `old-app.yml`; the job prints counts and the FSGT's group labels, never a credential.
+name: fsgt-archives
+
+on:
+  workflow_dispatch:
+    inputs:
+      seasons:
+        description: "FSGT season ids, space-separated (21 is 2025/26). Empty = every archived season."
+        required: false
+        type: string
+        default: ""
+      commit:
+        description: "Write for real (unticked = dry run)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fsgt-archives
+  cancel-in-progress: false
+
+jobs:
+  import:
+    name: FSGT archives → production
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Tunnel to the production database on the VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          PROD_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS PROD_DATABASE_URL; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set — docs/DEPLOY.md « On the VPS »." && exit 1; fi
+          done
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/ssh/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+          cat > "$RUNNER_TEMP/ssh/config" <<EOF
+          Host vps
+            HostName $VPS_HOST
+            User $VPS_USER
+            IdentityFile $RUNNER_TEMP/ssh/key
+            IdentitiesOnly yes
+            UserKnownHostsFile $RUNNER_TEMP/ssh/known_hosts
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ConnectTimeout 20
+            ServerAliveInterval 15
+            ExitOnForwardFailure yes
+          EOF
+          ip=$(ssh -F "$RUNNER_TEMP/ssh/config" vps 'docker inspect -f "{{(index .NetworkSettings.Networks \"infra\").IPAddress}}" pg-shared')
+          ssh -F "$RUNNER_TEMP/ssh/config" -f -N -L "127.0.0.1:15432:$ip:5432" vps
+          url="${PROD_DATABASE_URL/@pg-shared:5432\//@127.0.0.1:15432/}"
+          [ "$url" != "$PROD_DATABASE_URL" ] || { echo "::error::PROD_DATABASE_URL does not point at pg-shared:5432." && exit 1; }
+          echo "::add-mask::$url"
+          echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
+          echo "tunnel open"
+
+      # Inputs through `env:`, read as shell variables, never interpolated into the script: this
+      # repository is public, and a season of « 21; curl … » must be a bad argument, not a command.
+      - name: Import
+        env:
+          INPUT_SEASONS: ${{ inputs.seasons }}
+          INPUT_COMMIT: ${{ inputs.commit }}
+        run: |
+          args=()
+          for season in $INPUT_SEASONS; do
+            case "$season" in (*[!0-9]*|'') echo "::error::« $season » is not a season id." && exit 1 ;; esac
+            args+=(--season "$season")
+          done
+          if [ "$INPUT_COMMIT" = "true" ]; then args+=(--commit --production); fi
+          echo "::notice::scripts/import-fsgt-archives.mts ${args[*]}"
+          npx tsx --conditions=react-server scripts/import-fsgt-archives.mts "${args[@]}"

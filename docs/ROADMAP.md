@@ -2904,3 +2904,11 @@ tracked here. The unchecked lines above stay as history; this section is the sta
   away. Fitting the whole pitch above the dock would shrink it to ~250 px on a phone, worse for every tap.
 - The squad table's sort headers are 44 px high and 35 px wide; widening them pushes the table off a phone.
 - The 3-2-1 recap, retro and Latéral substitution were not looked at: no match has been played on a 3-2-1.
+
+## Backlog 6 — Championnat, cups, opponents (FSGT) — 2026-12-09
+
+- [x] `/championnat`: the FSGT's table (our row marked), the group's rounds, our cups and Challenge rank.
+- [x] `/championnat/equipe/[name]`: his season, « Contre nous » (app, FSGT, archives), his past seasons.
+- [x] « L'adversaire » on a match page; links from `/stats` and the calendar.
+- [x] The coach links the team in « Championnat FSGT » on `/equipe` (decision 245, migration 0019).
+- [ ] Production: link 7orteils (e=14933, g=7870) and run **fsgt-archives** once with « commit ».

@@ -16,7 +16,7 @@ import { cn } from "@/components/ui/cn";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageContainer } from "@/components/ui/page-container";
 import { requireTeamContext } from "@/lib/auth/dal";
-import { fsgtDayFr, fsgtFetchedFr, fsgtOutcomeFor, fsgtResultFr, fsgtRoundFr } from "@/lib/fsgt/labels";
+import { fsgtDayFr, fsgtFetchedFr, fsgtOutcomeFor, fsgtResultFr, fsgtRoundFr, rankFr } from "@/lib/fsgt/labels";
 import { normalizeTeamName } from "@/lib/fsgt/normalize";
 import type { FsgtMatch } from "@/lib/fsgt/parse";
 import { type ChampionshipView, getChampionship, getFsgtLink } from "@/lib/fsgt/queries";
@@ -231,7 +231,7 @@ function Cups({ view }: { view: ChampionshipView }) {
     <Card title="Coupes" flush>
       {challenge ? (
         <p className="px-4 pb-3 text-sm text-ink-muted">
-          Challenge d’automne : <span className="font-semibold text-ink">{challenge.rank}e</span> d’Île-de-France
+          Challenge d’automne : <span className="font-semibold text-ink">{rankFr(challenge.rank)}</span> d’Île-de-France
           {challenge.cup ? <>, qualifiée pour la <span className="font-semibold text-ink">{CUP_FR[challenge.cup]}</span></> : null}.
           {challenge.validatedOn ? <span className="block text-xs text-ink-subtle">Classement du {challenge.validatedOn}.</span> : null}
         </p>

@@ -92,7 +92,7 @@ test("le premier lancement : un compte sans équipe crée la première depuis l�
     await expect(page.getByLabel("Couleur principale")).toBeVisible();
 
     await page.getByLabel("Nom de l’équipe").fill(renamedTo);
-    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
 
     // `updateTeam` revalidates `/equipe`, so the heading is the proof it was written.
     await expect(page.getByRole("heading", { level: 1, name: renamedTo })).toBeVisible();

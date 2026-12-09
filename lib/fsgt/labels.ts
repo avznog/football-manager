@@ -63,3 +63,8 @@ export function fsgtRoundFr(competition: string): string {
     .replace(/\b(or|argent|bronze)\b/g, (word) => word[0]!.toUpperCase() + word.slice(1))
     .replace(/^\w/, (letter) => letter.toLocaleUpperCase("fr-FR"));
 }
+
+/** « 1er », « 2e », « 159e » — a rank as French writes it. */
+export function rankFr(rank: number): string {
+  return rank === 1 ? "1er" : `${rank}e`;
+}
