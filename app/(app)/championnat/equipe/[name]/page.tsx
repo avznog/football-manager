@@ -10,6 +10,7 @@ import { notFound } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { cn } from "@/components/ui/cn";
 import { PageContainer } from "@/components/ui/page-container";
 import { requireTeamContext } from "@/lib/auth/dal";
 import { formatDate } from "@/lib/calendar/time";
@@ -32,16 +33,6 @@ export default async function OpponentPage({ params }: PageProps<"/championnat/e
   const norm = normalizeTeamName(decodeURIComponent(name));
   const view = await getOpponent(team.id, link, norm);
   if (!view) notFound();
-
-  const outcome = (letter: "V" | "N" | "D" | null) =>
-    letter ? (
-      <Badge variant={letter === "V" ? "success" : letter === "D" ? "danger" : "neutral"} solid aria-hidden>
-        {letter}
-      </Badge>
-    ) : null;
-
-  // The opponent's result read from our side: his win is our defeat.
-  const ours = (letter: "V" | "N" | "D" | null) => (letter === "V" ? "D" : letter === "D" ? "V" : letter);
 
   const h2hCount = view.headToHead.app.length + view.headToHead.fsgt.length + view.headToHead.archives.length;
 
@@ -68,12 +59,13 @@ export default async function OpponentPage({ params }: PageProps<"/championnat/e
                 <li key={match.matchId}>
                   <Link href={`/match/${match.matchId}`} className="flex min-h-11 items-center gap-3 px-4 py-2 text-sm hover:bg-surface-2">
                     <span className="w-20 shrink-0 text-xs text-ink-subtle tabular-nums">{formatDate(new Date(match.date))}</span>
-                    <span className="flex-1 font-mono tabular-nums">
-                      {match.goalsFor === null ? "Rien saisi" : `${match.goalsFor} – ${match.goalsAgainst}`}
+                    <span className="min-w-0 flex-1">
+                      {match.goalsFor === null || match.goalsAgainst === null ? (
+                        <span className="text-ink-muted">Rien saisi</span>
+                      ) : (
+                        <Verdict us={match.goalsFor} them={match.goalsAgainst} opponent={view.name} />
+                      )}
                     </span>
-                    {match.goalsFor === null || match.goalsAgainst === null
-                      ? null
-                      : outcome(match.goalsFor > match.goalsAgainst ? "V" : match.goalsFor < match.goalsAgainst ? "D" : "N")}
                   </Link>
                 </li>
               ))}
@@ -88,10 +80,8 @@ export default async function OpponentPage({ params }: PageProps<"/championnat/e
                 <li key={`${match.date}-${match.competition}`} className="flex items-start gap-3 px-4 py-2 text-sm">
                   <span className="w-20 shrink-0 text-xs text-ink-subtle tabular-nums">{fsgtDayFr(match.date)}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-xs text-ink-muted">{fsgtRoundFr(match.competition)}</span>
-                    <span className="block tabular-nums">{fromSide(match, view.norm, true)}</span>
+                    <OurSide match={match} opponentNorm={view.norm} opponent={view.name} />
                   </span>
-                  {outcome(ours(fsgtOutcomeFor(match, view.norm, normalizeTeamName)))}
                 </li>
               ))}
             </ul>
@@ -169,10 +159,20 @@ function ArchivedList({
           <li key={`${match.playedOn}-${match.home}-${match.away}`} className="flex items-start gap-3 px-4 py-2 text-sm">
             <span className="w-20 shrink-0 text-xs text-ink-subtle tabular-nums">{fsgtDayFr(match.playedOn)}</span>
             <span className="min-w-0 flex-1">
-              <span className="block text-xs text-ink-muted">
-                {showSeason ? `${match.season} · ` : null}
-                {match.groupLabel}
-              </span>
+              {fromOurSide ? null : (
+                <span className="block text-xs text-ink-muted">
+                  {showSeason ? `${match.season} · ` : null}
+                  {match.groupLabel}
+                </span>
+              )}
+              {fromOurSide && norm && result ? (
+                <OurSide
+                  match={{ competition: match.competition, tieNumber: null, date: match.playedOn, home: { name: match.home, fsgtId: null }, away: { name: match.away, fsgtId: null }, result }}
+                  opponentNorm={norm}
+                  opponent={normalizeTeamName(match.home) === norm ? match.home : match.away}
+                  label={`${match.season} · ${match.groupLabel}`}
+                />
+              ) : null}
               {norm ? (
                 // Only the other side's name (backlog 7), and none in « Contre nous », where it is us.
                 fromOurSide ? null : (
@@ -185,7 +185,7 @@ function ArchivedList({
                   {match.home} / {match.away}
                 </span>
               )}
-              <span className="block text-xs text-ink-muted tabular-nums">
+              <span className={cn("block text-xs text-ink-muted tabular-nums", fromOurSide && "hidden")}>
                 {result && norm
                   ? fromSide(
                       { competition: match.competition, tieNumber: null, date: match.playedOn, home: { name: match.home, fsgtId: null }, away: { name: match.away, fsgtId: null }, result },
@@ -197,7 +197,7 @@ function ArchivedList({
                     : "—"}
               </span>
             </span>
-            {letter ? (
+            {letter && !fromOurSide ? (
               <Badge variant={letter === "V" ? "success" : letter === "D" ? "danger" : "neutral"} solid aria-hidden>
                 {letter}
               </Badge>
@@ -287,5 +287,69 @@ function SeasonCard({ view }: { view: OpponentView }) {
         </section>
       ) : null}
     </Card>
+  );
+}
+
+/**
+ * « Victoire · Nous 6 – 3 FC Copains du Dimanche » — who won, said in a word and in colour, then the
+ * score with both sides named, ours first. The owner: « on ne sait pas clairement qui a gagné ».
+ */
+function Verdict({ us, them, opponent, note }: { us: number; them: number; opponent: string; note?: string }) {
+  const word = us > them ? "Victoire" : us < them ? "Défaite" : "Nul";
+  const tone = us > them ? "text-success" : us < them ? "text-danger" : "text-ink-muted";
+  return (
+    <span className="block">
+      <span className={cn("font-semibold", tone)}>{word}</span>
+      <span className="text-ink-subtle"> · </span>
+      <span className="tabular-nums">
+        Nous <span className="font-mono font-semibold">{us} – {them}</span> {opponent}
+      </span>
+      {note ? <span className="text-ink-subtle"> ({note})</span> : null}
+    </span>
+  );
+}
+
+/** One of our matches against him, from our side: the verdict, or where and when it is to be played. */
+function OurSide({
+  match,
+  opponentNorm,
+  opponent,
+  label,
+}: {
+  match: FsgtMatch;
+  opponentNorm: string;
+  opponent: string;
+  /** What the line is about; the round by default. */
+  label?: string;
+}) {
+  const heIsHome = normalizeTeamName(match.home.name) === opponentNorm;
+  const where = heIsHome ? "à l’extérieur" : "à domicile";
+  const context = `${label ?? fsgtRoundFr(match.competition)} · ${where}`;
+  if (match.result.kind !== "played") {
+    return (
+      <>
+        <span className="block text-ink">À venir{match.result.kind === "scheduled" && match.result.venue ? ` · ${match.result.venue}` : ""}</span>
+        <span className="block text-xs text-ink-muted">{context}</span>
+      </>
+    );
+  }
+  const us = heIsHome ? match.result.away : match.result.home;
+  const them = heIsHome ? match.result.home : match.result.away;
+  const marks = [match.result.homeMark, match.result.awayMark];
+  const penalty = marks.includes("P");
+  return (
+    <>
+      {penalty ? (
+        // A penalty the FSGT does not explain: no verdict invented, the score as it stands.
+        <span className="block tabular-nums">
+          <span className="font-semibold text-ink-muted">Pénalité</span>
+          <span className="text-ink-subtle"> · </span>
+          Nous <span className="font-mono font-semibold">{us} – {them}</span> {opponent}
+        </span>
+      ) : (
+        <Verdict us={us} them={them} opponent={opponent} note={marks.includes("F") ? "forfait" : undefined} />
+      )}
+      <span className="block text-xs text-ink-muted">{context}</span>
+    </>
   );
 }
