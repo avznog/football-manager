@@ -8123,3 +8123,6 @@ reduced to « N matchs · Coupe IDF … »; a cup chip opens the whole draw, one
 stages not yet drawn shown as « Tirage à venir » down to the final (`lib/fsgt/bracket.ts`, the two cup
 indexes parsed from saved fixtures); an FSGT row of « Contre nous » links to the app's match on the same
 Paris day, scheduled ones included.
+
+Released **v1.9.0** at the owner's request; linked 7orteils to its FSGT pages on prod and imported the
+2025/26 archive on dev and prod (7,419 matches, no failure).
