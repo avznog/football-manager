@@ -2922,4 +2922,5 @@ tracked here. The unchecked lines above stay as history; this section is the sta
 - [x] Results as a two-line scoreboard, winner in bold; Challenge rows give only the match count and the cup.
 - [x] A knockout's whole draw, one swipeable column per stage (`lib/fsgt/bracket.ts`, from `affi_creg.php`
       and `affi_cdep.php`); « Contre nous » rows link to the app's match of that day.
-- [ ] After merge: run **fsgt-archives** on dev (and on prod after the release), with « commit ».
+- [x] Shipped as **1.9.0** (2026-12-09); 7orteils linked on prod (e=14933, g=7870); **fsgt-archives** run on
+      dev and prod, 2025/26: 316 groups, 7,419 matches each.
