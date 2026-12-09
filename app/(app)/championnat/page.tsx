@@ -431,8 +431,13 @@ function TieLine({ tie, teamNorm }: { tie: FsgtMatch; teamNorm: string }) {
 function Knockout({ overview }: { overview: FsgtOverview }) {
   const linked = new Set(overview.teams.map((row) => row.norm));
   const columns = overview.bracket ?? [];
+  // The group's teams still in go first, above the draw (the owner); the knocked-out ones after it.
+  const isOut = (row: GroupTeamRow) => row.ties.some((tie) => fsgtOutcomeFor(tie, row.norm, normalizeTeamName) === "D");
+  const stillIn = overview.teams.filter((row) => !isOut(row));
+  const out = overview.teams.filter(isOut);
   return (
     <>
+      {stillIn.length > 0 ? <KnockoutTeams rows={stillIn} ourNorm={overview.view.ourNorm} /> : null}
       <section aria-label="Le tableau" className="space-y-2 lg:col-span-2">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-base font-semibold text-ink">Le tableau</h2>
@@ -484,32 +489,30 @@ function Knockout({ overview }: { overview: FsgtOverview }) {
           </ol>
         )}
       </section>
-      <KnockoutTeams overview={overview} />
+      {out.length > 0 ? <KnockoutTeams rows={out} ourNorm={overview.view.ourNorm} /> : null}
+      {overview.teams.length === 0 ? (
+        <Card title="Les équipes de la poule" className="lg:col-span-2">
+          <p className="text-sm text-ink-muted">Aucune équipe de la poule n’y joue.</p>
+        </Card>
+      ) : null}
     </>
   );
 }
 
-/** The group's teams in a knockout, each with its ties, and whether it is still in. */
-function KnockoutTeams({ overview }: { overview: FsgtOverview }) {
-  if (overview.teams.length === 0) {
-    return (
-      <Card title="Les équipes de la poule" className="lg:col-span-2">
-        <p className="text-sm text-ink-muted">Aucune équipe de la poule n’y joue.</p>
-      </Card>
-    );
-  }
+/** Some of the group's teams in a knockout, each with its ties, and whether it is still in. */
+function KnockoutTeams({ rows, ourNorm }: { rows: GroupTeamRow[]; ourNorm: string | null }) {
   return (
     <div className="space-y-6 lg:col-span-2 lg:grid lg:grid-cols-2 lg:gap-6 lg:space-y-0">
-      {overview.teams.map((row) => {
+      {rows.map((row) => {
         const out = row.ties.some((tie) => fsgtOutcomeFor(tie, row.norm, normalizeTeamName) === "D");
         return (
-          <Card key={row.norm} title={<TeamName row={row} ourNorm={overview.view.ourNorm} />} description={out ? "Éliminé" : "Encore en course"} flush>
+          <Card key={row.norm} title={<TeamName row={row} ourNorm={ourNorm} />} description={out ? "Éliminé" : "Encore en course"} flush>
             <ul className="divide-y divide-border/60">
               {row.ties.map((match) => (
                 <li key={`${match.date}-${match.competition}`} className="py-0.5">
                   <p className="px-4 pt-2 text-xs font-semibold text-ink-muted">{fsgtRoundFr(match.competition)}</p>
                   <ul>
-                    <MatchLine match={match} ourNorm={overview.view.ourNorm} />
+                    <MatchLine match={match} ourNorm={ourNorm} />
                   </ul>
                 </li>
               ))}
