@@ -200,3 +200,20 @@ describe("fsgtIdFromLink", async () => {
     expect(fsgtIdFromLink("pas un lien", "e")).toBeNull();
   });
 });
+
+describe("the cups' indexes", async () => {
+  const { parseRegionalCupIndex, parseDepartmentalCupIndex } = await import("./parse");
+  it("finds the regional cup's knockout stages", () => {
+    expect(parseRegionalCupIndex(fixture("cup-index-regional.html"))).toEqual([
+      { label: "32e DE FINALE - BRONZE", groupId: 7945, committee: null },
+      { label: "32e DE FINALE - ARGENT", groupId: 7944, committee: null },
+      { label: "32e DE FINALE - OR", groupId: 7943, committee: null },
+    ]);
+  });
+
+  it("finds a committee's departmental cup stages", () => {
+    const stages = parseDepartmentalCupIndex(fixture("cup-index-departmental.html"));
+    expect(stages).toContainEqual({ label: "COUPE 75 - 16es de finale", groupId: 7962, committee: "FSGT 75" });
+    expect(stages).toContainEqual({ label: "COUPE 75 - Conso 16es de finale", groupId: 7963, committee: "FSGT 75" });
+  });
+});

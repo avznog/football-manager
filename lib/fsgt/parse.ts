@@ -378,3 +378,50 @@ export function seasonOf(matches: readonly Pick<FsgtMatch, "date">[]): string | 
   const start = Number(first.slice(5, 7)) >= 8 ? year : year - 1;
   return `${start}/${String((start + 1) % 100).padStart(2, "0")}`;
 }
+
+/* -------------------------------------------------------------------------- */
+/* The cups' indexes: where each knockout stage's page is                     */
+/* -------------------------------------------------------------------------- */
+
+export type FsgtCupStageLink = {
+  /** As the FSGT labels it: « 32e DE FINALE - BRONZE », « COUPE 75 - Conso 16es de finale ». */
+  label: string;
+  groupId: number;
+  /** « FSGT 75 » for a departmental cup, null for the regional one. */
+  committee: string | null;
+};
+
+/**
+ * The regional cup's common phase (`affi_creg.php?s=1`): every « Afficher » link of a stage, with the
+ * label of its row (« 32e DE FINALE - BRONZE »). Later stages appear on the same page as they are drawn.
+ */
+export function parseRegionalCupIndex(html: string): FsgtCupStageLink[] {
+  const links: FsgtCupStageLink[] = [];
+  for (const match of html.matchAll(/<a[^>]+href="calendriers\.php\?g=(\d+)"[^>]*>\s*(?:&nbsp;)*\s*Afficher/gi)) {
+    const before = html.slice(0, match.index);
+    const cells = [...before.matchAll(/class="Tarchivejj"[^>]*>([\s\S]*?)<\/td>/gi)];
+    const label = cells.length > 0 ? textOf(cells[cells.length - 1]![1]!) : "";
+    if (/DE FINALE|FINALE|DEMI|QUART|HUITI|CADRAGE/i.test(label)) {
+      links.push({ label, groupId: Number(match[1]), committee: null });
+    }
+  }
+  return links;
+}
+
+/**
+ * The departmental cups (`affi_cdep.php?s=1`): one dropdown per committee (« FSGT 75 »), an option per
+ * stage (« ---- COUPE 75 - 16es de finale »).
+ */
+export function parseDepartmentalCupIndex(html: string): FsgtCupStageLink[] {
+  const links: FsgtCupStageLink[] = [];
+  let committee: string | null = null;
+  for (const match of html.matchAll(/class="Tarchivejj"[^>]*>([\s\S]*?)<\/td>|OPTION\s+VALUE\s*=\s*"calendriers\.php\?g=(\d+)"\s*>([^<]*)/gi)) {
+    if (match[1] !== undefined) {
+      const name = textOf(match[1]);
+      if (name) committee = name;
+      continue;
+    }
+    links.push({ label: textOf(match[3] ?? "").replace(/^-+\s*/, ""), groupId: Number(match[2]), committee });
+  }
+  return links;
+}

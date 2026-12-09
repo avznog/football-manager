@@ -171,6 +171,10 @@ calling `tsc` directly: `PageProps<"/route">` does not exist until the route typ
   what this project costs and to have it kept current (issue #232, decision 202). The number is never
   hand-edited and never carried over from memory: run the script, paste what it says, date it. It sees
   only the machine it runs on, so update that machine's rows and keep the other machine's, dated
+- **the owner has validated the branch locally on dev data before it is merged** (decision 246): a
+  merge to `main` deploys dev, so first run `scripts/pull-dev-db.sh`, `db:migrate` on that copy, start
+  the branch on it at http://localhost:3720, tell him what to look at, and wait for his « ok ». Docs-only
+  changes are exempt
 - migrations committed alongside the schema change that produced them
 - **the work is committed and pushed to `origin`** — see below
 

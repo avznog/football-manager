@@ -78,6 +78,8 @@ export default defineConfig({
     command: process.env.E2E_WEB_SERVER ?? `npm run dev -- --port ${PORT}`,
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
+    // The FSGT pages come from the cache the fixture fills, never from footfsgtidf.org (decision 246).
+    env: { ...(process.env as Record<string, string>), FSGT_OFFLINE: "1" },
     timeout: 180_000,
     stdout: "pipe",
     stderr: "pipe",

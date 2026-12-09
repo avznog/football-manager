@@ -22,6 +22,9 @@ let lastRequestAt = 0;
 export type FsgtFetchResult = { ok: true; html: string } | { ok: false; reason: string };
 
 export async function fetchFsgtPage(url: string): Promise<FsgtFetchResult> {
+  // The end-to-end suite sets this: a browser test must never reach an association's server, and the
+  // pages it needs are in the cache its fixture fills (`e2e/fixtures/seed.ts --fsgt`).
+  if (process.env.FSGT_OFFLINE === "1") return { ok: false, reason: "FSGT_OFFLINE" };
   const wait = lastRequestAt + MIN_GAP_MS - Date.now();
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
   lastRequestAt = Date.now();

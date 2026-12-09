@@ -15,10 +15,12 @@
 
 import { AppShell } from "@/components/nav/app-shell";
 import { requireTeamContext, requireUser } from "@/lib/auth/dal";
+import { getFsgtLink } from "@/lib/fsgt/queries";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // Both are `cache()`d and share the same session lookup, so this is one round trip.
   const [{ team }, user] = await Promise.all([requireTeamContext(), requireUser()]);
+  const fsgt = await getFsgtLink(team.id);
 
   return (
     <AppShell
@@ -28,6 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       isSuperAdmin={user.isSuperAdmin}
       // A super admin opened this team from `/admin` without belonging to it (decision 235).
       adminView={team.membershipId === null}
+      hasFsgt={fsgt !== null}
     >
       {children}
     </AppShell>

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { cn } from "@/components/ui/cn";
 
-import { NAV_ITEMS, isActivePath } from "./nav-items";
+import { isActivePath, navItemsFor } from "./nav-items";
 
 /**
  * Fixed bottom tab bar, mobile only. Kept within thumb reach and padded for
@@ -44,7 +44,7 @@ import { NAV_ITEMS, isActivePath } from "./nav-items";
  * navigation registered and is in flight. It says nothing a pressed state
  * already said in the first 180 ms — see the delay in `.fm-pending`.
  */
-export function BottomNav() {
+export function BottomNav({ hasFsgt = false }: { hasFsgt?: boolean }) {
   const pathname = usePathname();
 
   return (
@@ -53,7 +53,7 @@ export function BottomNav() {
       className="safe-pb safe-px fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-surface md:hidden"
     >
       <ul className="flex items-stretch">
-        {NAV_ITEMS.map((item) => {
+        {navItemsFor(hasFsgt).map((item) => {
           const active = isActivePath(pathname, item.href);
           return (
             <li key={item.href} className="min-w-0 flex-1">
