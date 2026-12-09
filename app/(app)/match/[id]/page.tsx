@@ -85,8 +85,11 @@ export async function generateMetadata({ params }: PageProps<"/match/[id]">) {
   return { title: match ? `Match · ${match.opponentName}` : "Match introuvable" };
 }
 
-export default async function MatchPage({ params }: PageProps<"/match/[id]">) {
-  const [{ actor, team }, { id }] = await Promise.all([requireTeamContext(), params]);
+export default async function MatchPage({ params, searchParams }: PageProps<"/match/[id]">) {
+  const [{ actor, team }, { id }, query] = await Promise.all([requireTeamContext(), params, searchParams]);
+  // Opened from an FSGT team page (`?equipe=<normalized name>`): the arrow goes back there. Only a
+  // normalized name is accepted, so the parameter can never point anywhere but that page.
+  const fromTeam = typeof query.equipe === "string" && /^[A-Z0-9 ]{1,80}$/.test(query.equipe) ? query.equipe : null;
 
   let match = await getMatch(team.id, id);
   if (!match) notFound();
@@ -370,10 +373,10 @@ export default async function MatchPage({ params }: PageProps<"/match/[id]">) {
     <PageContainer width={columns || coachBeforeEnd ? "wide" : "read"} className={layoutClass}>
       <header className={headerClass}>
         <Link
-          href="/calendrier"
+          href={fromTeam ? `/championnat/equipe/${encodeURIComponent(fromTeam)}` : "/calendrier"}
           className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          ← Calendrier
+          {fromTeam ? `← ${match.opponentName}` : "← Calendrier"}
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">

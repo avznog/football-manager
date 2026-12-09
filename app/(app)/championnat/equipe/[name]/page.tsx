@@ -57,7 +57,7 @@ export default async function OpponentPage({ params }: PageProps<"/championnat/e
             <ul className="divide-y divide-border/60">
               {view.headToHead.app.map((match) => (
                 <li key={match.matchId}>
-                  <Link href={`/match/${match.matchId}`} className="flex min-h-11 items-center gap-3 px-4 py-2 text-sm hover:bg-surface-2">
+                  <Link href={`/match/${match.matchId}?equipe=${encodeURIComponent(view.norm)}`} className="flex min-h-11 items-center gap-3 px-4 py-2 text-sm hover:bg-surface-2">
                     <span className="w-20 shrink-0 text-xs text-ink-subtle tabular-nums">{formatDate(new Date(match.date))}</span>
                     <span className="min-w-0 flex-1">
                       {match.goalsFor === null || match.goalsAgainst === null ? (
@@ -89,7 +89,7 @@ export default async function OpponentPage({ params }: PageProps<"/championnat/e
                 return (
                   <li key={`${match.date}-${match.competition}`}>
                     {match.appMatchId ? (
-                      <Link href={`/match/${match.appMatchId}`} className="flex min-h-11 items-start gap-3 px-4 py-2 text-sm hover:bg-surface-2">
+                      <Link href={`/match/${match.appMatchId}?equipe=${encodeURIComponent(view.norm)}`} className="flex min-h-11 items-start gap-3 px-4 py-2 text-sm hover:bg-surface-2">
                         {row}
                         <span aria-hidden="true" className="shrink-0 self-center text-accent">
                           ›
