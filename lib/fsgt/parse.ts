@@ -268,36 +268,56 @@ export type FsgtChallengeRank = {
   validatedOn: string | null;
 };
 
-/** One team's line of `classement_chal.php`, found by normalized name, or null. */
+export type FsgtChallengeTable = {
+  rows: { rank: number; team: string }[];
+  /** The page's own thresholds: the last rank of OR, and the ranges of ARGENT and BRONZE. */
+  cups: { cup: "OR" | "ARGENT" | "BRONZE"; from: number; to: number }[];
+  validatedOn: string | null;
+};
+
+/** The whole IDF ranking of `classement_chal.php`, names without their « (75) ». */
+export function parseChallengeTable(html: string): FsgtChallengeTable {
+  const text = textOf(html);
+  const validated = /valid[ée]s le ([0-9/]+ à [0-9h]+)/i.exec(text);
+  const rows: FsgtChallengeTable["rows"] = [];
+  for (const row of rowsOf(html)) {
+    const texts = row.cells.map(textOf);
+    if (!/^\d+$/.test(texts[0] ?? "") || !texts[1]) continue;
+    rows.push({ rank: Number(texts[0]), team: texts[1].replace(/\(\d+\)\s*$/, "").trim() });
+  }
+  const cups: FsgtChallengeTable["cups"] = [];
+  const first = /Les (\d+) premi[èe]res [ée]quipes sont qualifi[ée]es pour le coupe IDF OR/i.exec(text);
+  if (first) cups.push({ cup: "OR", from: 1, to: Number(first[1]) });
+  for (const cup of ["ARGENT", "BRONZE"] as const) {
+    const range = new RegExp(
+      `de la (\\d+)e à la (\\d+)e place sont qualifi[ée]es pour la coupe IDF ${cup}`,
+      "i",
+    ).exec(text);
+    if (range) cups.push({ cup, from: Number(range[1]), to: Number(range[2]) });
+  }
+  return { rows, cups, validatedOn: validated?.[1] ?? null };
+}
+
+/** One team's line of the ranking, found by normalized name, or null. */
+export function challengeRankOf(
+  table: FsgtChallengeTable,
+  teamName: string,
+  normalize: (name: string) => string,
+): FsgtChallengeRank | null {
+  const wanted = normalize(teamName);
+  const row = table.rows.find((candidate) => normalize(candidate.team) === wanted);
+  if (!row) return null;
+  const cup = table.cups.find((range) => row.rank >= range.from && row.rank <= range.to)?.cup ?? null;
+  return { rank: row.rank, cup, validatedOn: table.validatedOn };
+}
+
+/** `parseChallengeTable` then `challengeRankOf`, in one call. */
 export function parseChallengeRank(
   html: string,
   teamName: string,
   normalize: (name: string) => string,
 ): FsgtChallengeRank | null {
-  const wanted = normalize(teamName);
-  const text = textOf(html);
-  const validated = /valid[ée]s le ([0-9/]+ à [0-9h]+)/i.exec(text);
-
-  for (const row of rowsOf(html)) {
-    const texts = row.cells.map(textOf);
-    if (!/^\d+$/.test(texts[0] ?? "")) continue;
-    const name = (texts[1] ?? "").replace(/\(\d+\)\s*$/, "").trim();
-    if (normalize(name) !== wanted) continue;
-    const rank = Number(texts[0]);
-    return { rank, cup: cupForRank(text, rank), validatedOn: validated?.[1] ?? null };
-  }
-  return null;
-}
-
-/** « Les 64 premières … OR », « de la 65e à la 128e … ARGENT », « de la 129e à la 192e … BRONZE ». */
-function cupForRank(text: string, rank: number): FsgtChallengeRank["cup"] {
-  const first = /Les (\d+) premi[èe]res [ée]quipes sont qualifi[ée]es pour le coupe IDF OR/i.exec(text);
-  if (first && rank <= Number(first[1])) return "OR";
-  for (const cup of ["ARGENT", "BRONZE"] as const) {
-    const range = new RegExp(`de la (\\d+)e à la (\\d+)e place sont qualifi[ée]es pour la coupe IDF ${cup}`, "i").exec(text);
-    if (range && rank >= Number(range[1]) && rank <= Number(range[2])) return cup;
-  }
-  return null;
+  return challengeRankOf(parseChallengeTable(html), teamName, normalize);
 }
 
 /* -------------------------------------------------------------------------- */

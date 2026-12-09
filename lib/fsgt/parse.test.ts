@@ -151,3 +151,25 @@ describe("normalizeTeamName", () => {
     expect(normalizeTeamName("FC Copains-du-Dimanche")).toBe("FC COPAINS DU DIMANCHE");
   });
 });
+
+describe("the French labels", async () => {
+  const { fsgtDayFr, fsgtResultFr, fsgtRoundFr, fsgtOutcomeFor } = await import("./labels");
+  it("says a day, a result and a round as the screens print them", () => {
+    expect(fsgtDayFr("2026-10-20")).toBe("20/10/2026");
+    expect(fsgtResultFr(parseScore("5 - 0F"))).toBe("5 – 0 (forfait)");
+    expect(fsgtResultFr(parseScore("0P - 0P"))).toBe("0 – 0 (pénalité)");
+    expect(fsgtResultFr(parseScore("Choisy n°3 B - 21h05"))).toBe("Choisy n°3 B - 21h05");
+    expect(fsgtRoundFr("CHAMPIONNAT - JOURNEE N°3")).toBe("Journée 3");
+    expect(fsgtRoundFr("COUPE ILE DE FRANCE - CHALLENGE AUTOMNE - T1")).toBe("Coupe Île-de-France · Challenge d’automne · T1");
+    expect(fsgtRoundFr("COUPE ILE DE FRANCE - 32e DE FINALE - BRONZE")).toBe("Coupe Île-de-France · 32e de finale · Bronze");
+  });
+
+  it("reads a result from one team's side", () => {
+    const page = parseCalendarPage(fixture("group-g7870.html"));
+    const ours = normalizeTeamName("Les 7 orteils de la main");
+    const first = page.matches.find((match) => match.competition.endsWith("N°1") && fsgtOutcomeFor(match, ours, normalizeTeamName));
+    expect(fsgtOutcomeFor(first!, ours, normalizeTeamName)).toBe("V"); // 5 – 4 against Coptic Team C
+    const penalty = page.matches.find((match) => match.result.kind === "played" && match.result.homeMark === "P")!;
+    expect(fsgtOutcomeFor(penalty, normalizeTeamName(penalty.home.name), normalizeTeamName)).toBeNull();
+  });
+});
