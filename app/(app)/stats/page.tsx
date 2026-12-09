@@ -14,6 +14,7 @@
  */
 
 import { getTeamFormation } from "@/lib/formation/queries";
+import { getFsgtLink } from "@/lib/fsgt/queries";
 import { positionGroupOf } from "@/lib/stats/positions";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -81,9 +82,10 @@ export default async function StatsPage({ searchParams }: PageProps<"/stats">) {
     sort: isPlayerSortKey(sortValue) ? sortValue : DEFAULT_SORT,
   };
 
-  const [stats, formation] = await Promise.all([
+  const [stats, formation, fsgt] = await Promise.all([
     getSeasonStats(team.id, { competitionId: query.competitionId }),
     getTeamFormation(team.id),
+    getFsgtLink(team.id),
   ]);
   const shapeGroups = new Set(
     (formation?.slots ?? []).flatMap((slot) => positionGroupOf(slot.positionCode) ?? []),
@@ -109,6 +111,21 @@ export default async function StatsPage({ searchParams }: PageProps<"/stats">) {
           </p>
         </div>
         <CompetitionFilter query={query} competitions={competitions} />
+        {/* Our league as the FSGT sees it, the season's other half (decision 245). */}
+        {fsgt ? (
+          <Link
+            href="/championnat"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-border/60 bg-surface px-4 py-3 hover:bg-surface-2 active:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <span className="min-w-0">
+              <span className="block font-semibold text-ink">Championnat</span>
+              <span className="block text-xs text-ink-muted">Le classement de la poule, les coupes et les adversaires, d’après la FSGT</span>
+            </span>
+            <span aria-hidden="true" className="shrink-0 text-ink-subtle">
+              →
+            </span>
+          </Link>
+        ) : null}
       </header>
 
       {/* Nothing at all: one honest empty state rather than eight cards full of dashes. */}

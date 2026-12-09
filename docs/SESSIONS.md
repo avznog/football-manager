@@ -8101,3 +8101,12 @@ At the owner's standing request (via lawyer-crm): `docs/COST.md`'s tokscale and 
 row per machine, the total the sum of the rows, each session refreshing only its own machine's row (Linux
 filled, the Mac « to be measured on the Mac »), with a Bedrock eu. ≈ +10 % column. To refresh at the end of
 each feature batch or before a release, in the same PR.
+
+## 2026-12-09 — Backlog 6: Championnat (decision 245)
+
+`lib/fsgt/` (parsers with saved fixtures, normalize, polite fetch, a 12 h cache refreshed after the
+response, queries, labels), migration 0019, `/championnat`, `/championnat/equipe/[name]`, the opponent card,
+« Championnat FSGT » settings, `scripts/import-fsgt-archives.mts` + `fsgt-archives.yml`,
+`e2e/championnat.spec.ts` (cache pre-filled, no network). Checked against the live site: our table equals
+the FSGT's row for row; 2025/26 archive imported locally (6,949 matches, our team in 21, every league
+opponent found). Found on the way: React resets a refused form, so the FSGT form returns what was typed.

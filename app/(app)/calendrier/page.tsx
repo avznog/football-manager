@@ -19,6 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageContainer } from "@/components/ui/page-container";
 import { requireTeamContext } from "@/lib/auth/dal";
 import { getCalendar } from "@/lib/calendar/queries";
+import { getFsgtLink } from "@/lib/fsgt/queries";
 import { healFinishedMatch } from "@/lib/match/heal";
 import { pastSectionTitleFr, splitTimeline } from "@/lib/calendar/timeline";
 import { EventRow } from "./_components/event-row";
@@ -29,6 +30,7 @@ export const metadata = { title: "Calendrier" };
 export default async function CalendarPage() {
   const { team } = await requireTeamContext();
   let { events } = await getCalendar(team.id);
+  const fsgt = await getFsgtLink(team.id);
   // The same repair as the match page's, for the one or two matches marked `live` (`heal.ts`).
   const live = events.filter((event) => event.kind === "match" && event.status === "live");
   const healed = await Promise.all(live.map((event) => healFinishedMatch(team.id, event.id)));
@@ -53,11 +55,19 @@ export default async function CalendarPage() {
     >
       <header className="flex flex-wrap items-center justify-between gap-3 lg:col-span-2">
         <h1 className="text-xl font-bold tracking-tight text-ink md:text-2xl md:leading-tight">Calendrier</h1>
-        {team.isCoach ? (
-          <ButtonLink href="/match/nouveau" size="sm">
-            Nouveau match
-          </ButtonLink>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* The league as the FSGT sees it (decision 245), for a team linked to it. */}
+          {fsgt ? (
+            <ButtonLink href="/championnat" size="sm" variant="secondary">
+              Championnat
+            </ButtonLink>
+          ) : null}
+          {team.isCoach ? (
+            <ButtonLink href="/match/nouveau" size="sm">
+              Nouveau match
+            </ButtonLink>
+          ) : null}
+        </div>
       </header>
 
       {next ? (

@@ -640,6 +640,14 @@ with the alias `pg-shared` and the two roles, both targets built as `local/footb
 then `REGISTRY=local INFRA_NETWORK=<network> HOST_PORT=<port> DEPLOY_SKIP_PULL=1 ./deploy.sh dev smoke` in a
 directory holding the two deploy files and a `.env`.
 
+## The FSGT archives (decision 245)
+
+The « Championnat » pages read the FSGT live (cached 12 h) and its archives from `fsgt_archive_matches`.
+Fill that table once, on production: Actions → **fsgt-archives** → Run workflow, « commit » ticked,
+« seasons » empty for all of them (≈ 1.5 h; it can be re-run, it skips what is there). When the FSGT
+archives a season, run it again with that season's id alone. Dry run first if in doubt: unticked, it
+reads and counts and writes nothing.
+
 ## Environment variables, all of them
 
 | Variable | Where | Why |

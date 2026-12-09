@@ -9,16 +9,16 @@ at the end of a feature batch or before a release, in the same PR as the work.
 
 | Machine | Measured | Period covered | Cost, list price | Bedrock eu. ≈ +10 % | Messages |
 |---|---|---|---:|---:|---:|
-| Linux (`benjamingonzva`) | 2026-12-03 | 2026-09-23 → 2026-12-03 | $1,922.74 | ≈ $2,115 | 14,281 |
+| Linux (`benjamingonzva`) | 2026-12-09 | 2026-09-23 → 2026-12-09 | $1,966.47 | ≈ $2,163 | 14,407 |
 | Mac | *to be measured on the Mac* | — | — | — | — |
-| **Total** | | | **$1,922.74 — partial, Mac missing** | **≈ $2,115** | **14,281** |
+| **Total** | | | **$1,966.47 — partial, Mac missing** | **≈ $2,163** | **14,407** |
 
-By model, Linux, 2026-12-03:
+By model, Linux, 2026-12-09:
 
 | Model | Cost (USD) | Messages |
 |---|---:|---:|
 | `claude-opus-5` | 1,350.03 | 10,731 |
-| `claude-opus-5-5` | 565.35 | 3,381 |
+| `claude-opus-5-5` | 609.08 | 3,507 |
 | `claude-sonnet-4-5` | 7.36 | 169 |
 
 Refresh, keeping the entries whose `workspaceKey` is this repository's path on that machine (on Linux
@@ -41,9 +41,9 @@ Same rule as the cost: one row per machine, each session refreshes only its own.
 
 | Machine | Measured | Period covered | The owner (30 min · 15 min) | Claude, main (30 · 15) | Subagents (30 · 15) |
 |---|---|---|---:|---:|---:|
-| Linux (`benjamingonzva`) | 2026-12-03 | 2026-09-23 → 2026-12-03 | **7.7 h** · 6.1 h, 327 msgs | **59.0 h** · 54.5 h | **29.7 h** · 29.4 h |
+| Linux (`benjamingonzva`) | 2026-12-09 | 2026-09-23 → 2026-12-09 | **7.7 h** · 6.1 h, 328 msgs | **59.6 h** · 55.1 h | **29.7 h** · 29.4 h |
 | Mac | *to be measured on the Mac* | — | — | — | — |
-| **Total** | | | **7.7 h** · 6.1 h | **59.0 h** · 54.5 h | **29.7 h** · 29.4 h |
+| **Total** | | | **7.7 h** · 6.1 h | **59.6 h** · 55.1 h | **29.7 h** · 29.4 h |
 
 *Total = sum of machines, partial until the Mac row exists. The owner's hours are a union within one
 machine; summing two machines may slightly overcount an hour he spent on both at once.* The Linux period

@@ -55,7 +55,9 @@ import {
 } from "@/lib/calendar/labels";
 import { capitalizeFirst, formatDay, formatTime } from "@/lib/calendar/time";
 import { reopenMatch } from "@/lib/match/actions";
+import { getFsgtLink, getOpponentCard } from "@/lib/fsgt/queries";
 import { healFinishedMatch } from "@/lib/match/heal";
+import { OpponentCard } from "./_components/opponent-card";
 import { getMatch, getMatchScore, hasMatchEvents } from "@/lib/match/queries";
 import { MIN_NOTES_FOR_MEAN } from "@/lib/rating/aggregate";
 import { ratingInvitationFr } from "@/lib/rating/labels";
@@ -165,6 +167,8 @@ export default async function MatchPage({ params }: PageProps<"/match/[id]">) {
   const entryBadge = entryModeBadgeFr(match.entryMode, { recorded });
 
   const isCoach = can(actor, "match:update", { teamId: team.id });
+  const fsgtLink = await getFsgtLink(team.id);
+  const opponentCard = fsgtLink ? await getOpponentCard(fsgtLink, match.opponentName) : null;
   const canOperate = can(actor, "match:operate", {
     teamId: team.id,
     match: { status: match.status, operatorUserId: match.operatorUserId },
@@ -607,6 +611,12 @@ export default async function MatchPage({ params }: PageProps<"/match/[id]">) {
       ) : (
         tail
       )}
+      {/* The opponent as the FSGT knows him (decision 245), last, under everything that is ours. */}
+      {opponentCard ? (
+        <div className="lg:col-span-2">
+          <OpponentCard card={opponentCard} />
+        </div>
+      ) : null}
     </PageContainer>
   );
 }

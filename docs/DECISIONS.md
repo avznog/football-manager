@@ -9855,3 +9855,62 @@ root-equivalent on the VPS, so no key that can deploy can be narrowed. If the ow
 hold less power than that, the answer is a **separate** key, in `authorized_keys` with
 `command="docker exec infra-scheduler backup football-prod",restrict`: whatever it sends, it can only start
 that backup. Not done — the owner's call.
+
+## 245 — « Championnat »: the league, the cups and the opponents, read from the FSGT
+
+**2026-12-09** · migration `0019`
+
+The owner's backlog 6: our league's table and points, only ours, and the same for our cups; the
+history of the teams we play; « toutes les données sont sur https://www.footfsgtidf.org/ », updated
+weekly. His answers: a new « Championnat » page; this season **and the FSGT archives**, with « if the
+IDs do not match, get the team by the name »; everybody in the team sees it.
+
+### The source
+
+- footfsgtidf.org is server-rendered PHP in ISO-8859-1. `footidf.fr`, used for the October import, is
+  now a placeholder; the same ids work on the new address.
+- `calendriers.php?e=14933` is our season: cups and league, with scores, and with the ground and time
+  for matches to come. `calendriers.php?g=7870` is our group, with every round and the **FSGT's own
+  table**.
+- The table is **read, never recomputed**: its points carry bonuses and penalties (B/P, AG, UA) the app
+  knows nothing about.
+- `classement_chal.php?S=1` ranks the Challenge d'Automne. That rank decides the knockout we play: Or
+  1–64, Argent 65–128, Bronze 129–192; we are 159th, Bronze.
+- `archive.php?s=2…21` lists 19 seasons, from 2006/07 to 2025/26 (2020/21 is absent), in the same layout.
+  Team ids are not stable from one season to the next, hence the name.
+
+### What it is
+
+- **Parsers**, pure (`lib/fsgt/parse.ts`) and tested against pages saved on 2026-12-09. They read
+  rows that are sometimes unclosed, and the standings' own column labels.
+- **`normalizeTeamName`**: upper case, no accents, punctuation collapsed. It is the one matching rule,
+  for the archives and for the app's `opponent_name`.
+- **Score marks**: a « P » (penalty, « 0P - 0P ») gets no V/N/D letter, because the FSGT does not say
+  who it went against. A forfeit (« 5 - 0F ») is read by its score.
+- **The cache**, `fsgt_pages`: one parsed copy per URL, shared because the data is public. A copy
+  under 12 h is served as it is. An older one is also served at once, and refreshed after the response
+  with `after()`. A page never seen is fetched while the reader waits. If the FSGT is down, the last
+  copy stays, with its date on screen.
+- **The client**: one polite fetcher, one request a second, 10 s timeout, a User-Agent naming the app
+  and no person. No cron is needed.
+- **`fsgt_archive_matches`**: every archived 7-a-side match, imported by
+  `scripts/import-fsgt-archives.mts` (manual workflow `fsgt-archives.yml`, through the SSH tunnel).
+  It is resumable and dry-run by default. 2025/26 is 311 pages and 6,949 matches, about 5 minutes; the
+  whole archive takes about 1.5 h.
+- **`teams.fsgt_team_id` / `fsgt_group_id`**: the coach pastes the two links in « Championnat FSGT » on
+  `/equipe`, and the ids are kept. A team without them has no page. Multi-tenant: not every team is an
+  FSGT team.
+- **Screens**:
+  - `/championnat`: the table, our row marked; our cups, with the Challenge rank, the qualifying cup
+    and our ties; the group's rounds, the latest open.
+  - `/championnat/equipe/[name]`, keyed by the normalized name: his rank, « Contre nous » (in the app,
+    on the FSGT this season, in the archives), his season, and his archived seasons. The page says
+    they are matched by name.
+  - « L'adversaire » card on a match page: his rank and his last five league results.
+  - Links from `/stats` and the calendar.
+
+### What it deliberately is not
+
+The FSGT's scores are never written into the app's own matches, and the two are not reconciled.
+Nothing is posted to the FSGT. No scraping beyond the pages above, and no request made on a reader's
+behalf more than once in 12 h per page.

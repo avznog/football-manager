@@ -22,7 +22,9 @@ Deleted on logout. Expired rows are pruned lazily.
 `id`, `name`, `slug` (unique), `crest_url`, `primary_color`, `secondary_color`, `created_at`,
 `archived_at` (set by the super admin; an archived team drops out of its members' memberships and
 rights, decision 234), `formation_id` (**not null**, one of the four built-ins; the shape every
-composition of the team is drawn on, chosen by its coach — decision 239).
+composition of the team is drawn on, chosen by its coach — decision 239), `fsgt_team_id` and
+`fsgt_group_id` (nullable: the team's FSGT Île-de-France calendar and league group, for the
+« Championnat » page — decision 245).
 
 **The team is the tenant.** Every team-owned row reaches `teams`, every query carries the team in its
 predicate, every mutation goes through `can()` with the team, and game-mode payloads may only name the
@@ -339,3 +341,17 @@ which is right — that is a new decision, not a repeat of the old one.
 Score, who is on the pitch right now, minutes played, clean-sheet minutes, man of the match,
 and every season aggregate. All of it comes from `lib/match/reducer.ts` and `lib/stats/`.
 If you find yourself adding a column to store one of these, stop and reread decision 003.
+
+
+## The FSGT, read (decision 245)
+
+### `fsgt_pages` — a shared cache, not team data
+`url` (pk), `fetched_at`, `parsed` (jsonb, what `lib/fsgt/parse.ts` read; no HTML), `ok`. Public FSGT
+results belong to no team, so one copy serves every team that reads the same page. Refreshed after the
+response once older than 12 h.
+
+### `fsgt_archive_matches`
+`season` (« 2025/26 »), `group_id`, `group_label`, `competition`, `played_on`, `home`, `away`,
+`home_norm`, `away_norm` (`normalizeTeamName`), `score_raw`, `home_goals`, `away_goals`. Unique on
+`(group_id, played_on, home_norm, away_norm)`, indexed on both `*_norm`. Every archived 7-a-side match;
+past teams are found by name because the FSGT's ids do not survive a season.

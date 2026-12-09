@@ -146,6 +146,13 @@ export const teams = pgTable(
     formationId: uuid()
       .notNull()
       .references((): AnyPgColumn => formations.id),
+    /**
+     * The team's FSGT Île-de-France ids (decision 245), parsed from the two links the coach pastes in
+     * « Réglages de l'équipe »: its calendar (`calendriers.php?e=`) and its league group (`?g=`). Null
+     * for a team the FSGT does not run, which then has no « Championnat » page.
+     */
+    fsgtTeamId: integer(),
+    fsgtGroupId: integer(),
   },
   (t) => [unique("teams_slug_unique").on(t.slug)],
 );
@@ -854,6 +861,56 @@ export type Rating = typeof ratings.$inferSelect;
 export type MatchPlayerStats = typeof matchPlayerStats.$inferSelect;
 
 export type TeamRole = (typeof teamRole.enumValues)[number];
+/* -------------------------------------------------------------------------- */
+/* The FSGT Île-de-France, read (decision 245)                                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The parsed form of one FSGT page, by URL: a shared cache, since the FSGT's results are public and
+ * belong to no team. No HTML is kept, only what `lib/fsgt/parse.ts` read; `fetched_at` is what the
+ * page prints as « mis à jour le … », and a row past twelve hours is refreshed after the response
+ * (`lib/fsgt/source.ts`). `ok = false` records a failed fetch without losing the last good `parsed`.
+ */
+export const fsgtPages = pgTable("fsgt_pages", {
+  url: text().primaryKey(),
+  fetchedAt: timestamp({ withTimezone: true }).notNull(),
+  parsed: jsonb().notNull(),
+  ok: boolean().notNull().default(true),
+});
+
+/**
+ * Every 7-a-side match of the FSGT's archived seasons, imported once (`scripts/import-fsgt-archives.mts`)
+ * and season by season after that. Teams carry no stable id from one season to the next, so a past
+ * opponent is found by `*_norm` (`normalizeTeamName`), the owner's « get the team by the name ».
+ */
+export const fsgtArchiveMatches = pgTable(
+  "fsgt_archive_matches",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** « 2025/26 ». */
+    season: text().notNull(),
+    groupId: integer().notNull(),
+    /** « Lundi soir · Groupe A1 », as the archive index lists it. */
+    groupLabel: text().notNull(),
+    /** The heading above the match on the FSGT page, « CHAMPIONNAT - JOURNEE N°3 ». */
+    competition: text().notNull(),
+    playedOn: date().notNull(),
+    home: text().notNull(),
+    away: text().notNull(),
+    homeNorm: text().notNull(),
+    awayNorm: text().notNull(),
+    /** « 5 - 0F », or null for a match the archive shows without a score. */
+    scoreRaw: text(),
+    homeGoals: smallint(),
+    awayGoals: smallint(),
+  },
+  (t) => [
+    unique("fsgt_archive_matches_unique").on(t.groupId, t.playedOn, t.homeNorm, t.awayNorm),
+    index("fsgt_archive_matches_home_idx").on(t.homeNorm),
+    index("fsgt_archive_matches_away_idx").on(t.awayNorm),
+  ],
+);
+
 export type SquadRole = (typeof squadRole.enumValues)[number];
 export type MatchStatus = (typeof matchStatus.enumValues)[number];
 export type EntryMode = (typeof entryMode.enumValues)[number];

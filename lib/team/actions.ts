@@ -19,6 +19,7 @@ import { requireActor } from "@/lib/auth/dal";
 import { hashPassword } from "@/lib/auth/password";
 import { passwordSchema, type FormState, toFormState } from "@/lib/auth/validation";
 import { formationShortLabelFr } from "@/db/reference";
+import { fsgtIdFromLink } from "@/lib/fsgt/urls";
 import { changeTeamFormation } from "@/lib/formation/change";
 import { getSelectableFormations } from "@/lib/formation/queries";
 import { CREST_KEEP } from "./crest";
@@ -40,6 +41,53 @@ import {
  * team **without** making him a member (`createTeamAsAdmin` in `lib/admin/actions.ts`, decision 235).
  * The inserts both paths share live in `./provision.ts`.
  */
+
+/**
+ * Links the team to its FSGT championship (decision 245): its calendar's link (`?e=`) and its league
+ * group's (`?g=`), pasted by the coach. Both empty unlinks it; one without the other is refused, since
+ * the « Championnat » page needs both.
+ */
+export type FsgtFormState =
+  | (NonNullable<FormState> & {
+      /** What was typed, so a refused form does not come back empty (React resets it on submit). */
+      values?: { fsgtTeam: string; fsgtGroup: string };
+    })
+  | undefined;
+
+export async function setTeamFsgt(_prev: FsgtFormState, formData: FormData): Promise<FsgtFormState> {
+  const actor = await requireActor();
+  const teamId = String(formData.get("teamId") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(teamId)) return { error: "Équipe inconnue." };
+  assertCan(actor, "team:update", { teamId });
+
+  const teamLink = String(formData.get("fsgtTeam") ?? "").trim();
+  const groupLink = String(formData.get("fsgtGroup") ?? "").trim();
+  if (teamLink === "" && groupLink === "") {
+    await db.update(teams).set({ fsgtTeamId: null, fsgtGroupId: null }).where(eq(teams.id, teamId));
+    revalidatePath("/equipe");
+    revalidatePath("/championnat");
+    return undefined;
+  }
+
+  const fsgtTeamId = fsgtIdFromLink(teamLink, "e");
+  const fsgtGroupId = fsgtIdFromLink(groupLink, "g");
+  const fieldErrors: Record<string, string[]> = {};
+  if (fsgtTeamId === null) {
+    fieldErrors.fsgtTeam = ["Colle le lien du calendrier de ton équipe (…calendriers.php?e=…)."];
+  }
+  if (fsgtGroupId === null) {
+    fieldErrors.fsgtGroup = ["Colle le lien de ta poule de championnat (…calendriers.php?g=…)."];
+  }
+  if (Object.keys(fieldErrors).length > 0) {
+    return { fieldErrors, values: { fsgtTeam: teamLink, fsgtGroup: groupLink } };
+  }
+
+  await db.update(teams).set({ fsgtTeamId, fsgtGroupId }).where(eq(teams.id, teamId));
+  revalidatePath("/equipe");
+  revalidatePath("/championnat");
+  revalidatePath("/stats");
+  return undefined;
+}
 
 export type SetFormationState =
   | { done: true; labelFr: string; matchesMoved: number }

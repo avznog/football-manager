@@ -1,0 +1,251 @@
+/**
+ * « Championnat »: our league's table, its results, and our cups, read from the FSGT Île-de-France
+ * (decision 245). Every member sees it; nothing on it is the app's own data, and the screen says where
+ * it comes from and how old the copy is.
+ *
+ * The table is the FSGT's own, read and never recomputed: its points carry bonuses and penalties
+ * (B/P, AG, UA) the app knows nothing about. Our row is highlighted; every team links to its page,
+ * where its season and its history against us are.
+ */
+
+import Link from "next/link";
+
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/components/ui/cn";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageContainer } from "@/components/ui/page-container";
+import { requireTeamContext } from "@/lib/auth/dal";
+import { fsgtDayFr, fsgtFetchedFr, fsgtOutcomeFor, fsgtResultFr, fsgtRoundFr, rankFr } from "@/lib/fsgt/labels";
+import { normalizeTeamName } from "@/lib/fsgt/normalize";
+import type { FsgtMatch } from "@/lib/fsgt/parse";
+import { type ChampionshipView, getChampionship, getFsgtLink } from "@/lib/fsgt/queries";
+
+export const metadata = { title: "Championnat" };
+
+const opponentHref = (name: string) => `/championnat/equipe/${encodeURIComponent(normalizeTeamName(name))}`;
+
+export default async function ChampionshipPage() {
+  const { team } = await requireTeamContext();
+  const link = await getFsgtLink(team.id);
+
+  if (!link) {
+    return (
+      <PageContainer width="read" className="space-y-6">
+        <h1 className="text-xl font-bold tracking-tight text-ink md:text-2xl">Championnat</h1>
+        <EmptyState
+          title="Pas de championnat FSGT relié"
+          description={
+            team.isCoach
+              ? "Colle les liens FSGT de ton équipe et de ta poule dans « Réglages de l’équipe », sur la page Équipe."
+              : "Le coach peut relier l’équipe à son championnat FSGT depuis la page Équipe."
+          }
+        />
+      </PageContainer>
+    );
+  }
+
+  const view = await getChampionship(link);
+
+  return (
+    <PageContainer width="wide" className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
+      <header className="lg:col-span-2">
+        <h1 className="text-xl font-bold tracking-tight text-ink md:text-2xl">Championnat</h1>
+        <p className="mt-0.5 text-sm text-ink-muted">{view.group?.title ?? "La poule FSGT de l’équipe"}</p>
+      </header>
+
+      <Standings view={view} />
+      <div className="space-y-6">
+        <Cups view={view} />
+        <Rounds view={view} />
+      </div>
+
+      <p className="text-xs text-ink-subtle lg:col-span-2">
+        Données FSGT Île-de-France
+        {view.fetchedAt ? ` · ${fsgtFetchedFr(view.fetchedAt)}` : null} ·{" "}
+        <a href={view.sources.group} className="underline" rel="noreferrer" target="_blank">
+          la poule
+        </a>{" "}
+        ·{" "}
+        <a href={view.sources.team} className="underline" rel="noreferrer" target="_blank">
+          l’équipe
+        </a>
+      </p>
+    </PageContainer>
+  );
+}
+
+function Standings({ view }: { view: ChampionshipView }) {
+  const rows = view.group?.standings;
+  if (!rows) {
+    return (
+      <Card title="Classement">
+        <p className="text-sm text-ink-muted">Le classement n’a pas pu être lu sur le site de la FSGT.</p>
+      </Card>
+    );
+  }
+  // The phone keeps rank, team, points, played, won, drawn, lost and difference; the rest from `md:`.
+  const extra = rows[0]!.columns.filter((column) => !["PTS", "J", "G", "N", "P", "Diff"].includes(column.label));
+  return (
+    <Card title="Classement" description="Le classement officiel de la FSGT, bonus et pénalités compris." flush>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm tabular-nums">
+          <thead className="text-xs text-ink-muted">
+            <tr className="border-b border-border/60">
+              <th scope="col" className="px-3 py-2 text-left font-medium">
+                <span className="sr-only">Rang</span>
+              </th>
+              <th scope="col" className="py-2 text-left font-medium">Équipe</th>
+              <th scope="col" className="px-2 py-2 text-right font-semibold text-ink">Pts</th>
+              {["J", "G", "N", "P"].map((label) => (
+                <th key={label} scope="col" className="px-1.5 py-2 text-right font-medium">
+                  {label}
+                </th>
+              ))}
+              <th scope="col" className="px-2 py-2 text-right font-medium">Diff</th>
+              {extra.map((column) => (
+                <th key={column.label} scope="col" className="hidden px-1.5 py-2 text-right font-medium md:table-cell">
+                  {column.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => {
+              const ours = normalizeTeamName(row.team) === view.ourNorm;
+              return (
+                <tr
+                  key={row.team}
+                  className={cn("border-b border-border/40 last:border-0", ours && "bg-accent/10 font-semibold")}
+                  aria-current={ours ? "true" : undefined}
+                >
+                  <td className="px-3 py-2.5 text-ink-subtle">{row.rank}</td>
+                  <td className="py-2.5">
+                    {ours ? (
+                      <span className="text-ink">{row.team}</span>
+                    ) : (
+                      <Link href={opponentHref(row.team)} className="inline-flex min-h-11 items-center text-accent">
+                        {row.team}
+                      </Link>
+                    )}
+                  </td>
+                  <td className="px-2 py-2.5 text-right font-semibold text-ink">{row.points}</td>
+                  {[row.played, row.won, row.drawn, row.lost].map((value, column) => (
+                    <td key={column} className="px-1.5 py-2.5 text-right text-ink-muted">
+                      {value}
+                    </td>
+                  ))}
+                  <td className="px-2 py-2.5 text-right text-ink-muted">{row.diff}</td>
+                  {extra.map((column) => (
+                    <td key={column.label} className="hidden px-1.5 py-2.5 text-right text-ink-muted md:table-cell">
+                      {rows[index]!.columns.find((candidate) => candidate.label === column.label)?.value}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="px-4 py-3 text-xs text-ink-subtle">
+        J joués · G gagnés · N nuls · P perdus. Les colonnes F (forfaits), Pe (pénalités), buts, B/P, AG et
+        UA sont sur grand écran.
+      </p>
+    </Card>
+  );
+}
+
+function MatchLine({ match, ourNorm }: { match: FsgtMatch; ourNorm: string | null }) {
+  const outcome = ourNorm ? fsgtOutcomeFor(match, ourNorm, normalizeTeamName) : null;
+  const team = (name: string) =>
+    normalizeTeamName(name) === ourNorm ? (
+      <span className="font-semibold text-ink">{name}</span>
+    ) : (
+      <Link href={opponentHref(name)} className="text-ink hover:text-accent">
+        {name}
+      </Link>
+    );
+  return (
+    <li className="flex items-start gap-3 px-4 py-2.5 text-sm">
+      <span className="w-20 shrink-0 text-xs text-ink-subtle tabular-nums">{fsgtDayFr(match.date)}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block">
+          {team(match.home.name)} <span className="text-ink-subtle">/</span> {team(match.away.name)}
+        </span>
+        <span className="block text-xs text-ink-muted tabular-nums">{fsgtResultFr(match.result)}</span>
+      </span>
+      {outcome ? (
+        <Badge variant={outcome === "V" ? "success" : outcome === "D" ? "danger" : "neutral"} solid aria-hidden>
+          {outcome}
+        </Badge>
+      ) : null}
+    </li>
+  );
+}
+
+function Rounds({ view }: { view: ChampionshipView }) {
+  const rounds = view.group?.rounds ?? [];
+  if (rounds.length === 0) return null;
+  const [latest, ...rest] = rounds;
+  return (
+    <Card title="Résultats de la poule" description="La dernière journée jouée, puis les autres." flush>
+      <section aria-label={fsgtRoundFr(latest!.competition)}>
+        <h3 className="px-4 pt-1 text-xs font-semibold text-ink-muted uppercase">{fsgtRoundFr(latest!.competition)}</h3>
+        <ul className="divide-y divide-border/60">
+          {latest!.matches.map((match) => (
+            <MatchLine key={`${match.date}-${match.home.name}`} match={match} ourNorm={view.ourNorm} />
+          ))}
+        </ul>
+      </section>
+      {rest.length > 0 ? (
+        <details className="group/more border-t border-border/60">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-xs font-medium text-accent [&::-webkit-details-marker]:hidden">
+            <span aria-hidden="true" className="transition-transform group-open/more:rotate-90">
+              ›
+            </span>
+            <span className="group-open/more:hidden">Toutes les journées ({rest.length})</span>
+            <span className="hidden group-open/more:inline">Masquer les autres journées</span>
+          </summary>
+          {rest.map((round) => (
+            <section key={round.competition} aria-label={fsgtRoundFr(round.competition)} className="border-t border-border/60 py-1">
+              <h3 className="px-4 pt-2 text-xs font-semibold text-ink-muted uppercase">{fsgtRoundFr(round.competition)}</h3>
+              <ul className="divide-y divide-border/60">
+                {round.matches.map((match) => (
+                  <MatchLine key={`${match.date}-${match.home.name}`} match={match} ourNorm={view.ourNorm} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </details>
+      ) : null}
+    </Card>
+  );
+}
+
+const CUP_FR = { OR: "Coupe IDF Or", ARGENT: "Coupe IDF Argent", BRONZE: "Coupe IDF Bronze" } as const;
+
+function Cups({ view }: { view: ChampionshipView }) {
+  const { ties, challenge } = view.cups;
+  if (ties.length === 0 && !challenge) return null;
+  return (
+    <Card title="Coupes" flush>
+      {challenge ? (
+        <p className="px-4 pb-3 text-sm text-ink-muted">
+          Challenge d’automne : <span className="font-semibold text-ink">{rankFr(challenge.rank)}</span> d’Île-de-France
+          {challenge.cup ? <>, qualifiée pour la <span className="font-semibold text-ink">{CUP_FR[challenge.cup]}</span></> : null}.
+          {challenge.validatedOn ? <span className="block text-xs text-ink-subtle">Classement du {challenge.validatedOn}.</span> : null}
+        </p>
+      ) : null}
+      <ul className="divide-y divide-border/60 border-t border-border/60">
+        {[...ties].reverse().map((match) => (
+          <li key={`${match.date}-${match.competition}`} className="py-0.5">
+            <p className="px-4 pt-2 text-xs font-semibold text-ink-muted">{fsgtRoundFr(match.competition)}</p>
+            <ul>
+              <MatchLine match={match} ourNorm={view.ourNorm} />
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
