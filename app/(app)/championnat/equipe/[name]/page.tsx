@@ -49,7 +49,7 @@ export default async function OpponentPage({ params }: PageProps<"/championnat/e
     <PageContainer width="wide" className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
       <header className="lg:col-span-2">
         <Link href="/championnat" className="text-sm text-accent">
-          ← Championnat
+          ← FSGT
         </Link>
         <h1 className="mt-2 text-xl font-bold tracking-tight text-ink md:text-2xl">{view.name}</h1>
         {view.standing ? (

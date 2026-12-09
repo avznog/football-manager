@@ -19,12 +19,28 @@ export type CompetitionKey = string;
 
 const ROUND = /\s*-\s*(T\d+|JOURNEE N°\s*\d+|\d+e? DE FINALE|1\/\d+ DE FINALE|HUITIEMES?|QUARTS?|DEMI[- ]FINALES?|FINALE|CADRAGES?|BARRAGES?)\b/gi;
 
+const slug = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
 export function competitionKeyOf(heading: string): CompetitionKey {
   const upper = heading.toUpperCase();
   if (upper.startsWith("CHAMPIONNAT")) return "championnat";
   if (upper.includes("CHALLENGE AUTOMNE")) return "challenge";
   const level = /\b(OR|ARGENT|BRONZE)\s*$/.exec(upper);
   if (level && upper.includes("COUPE")) return `coupe-${level[1]!.toLowerCase()}`;
+  // « COUPE DEPARTEMENTALE - COUPE 75 - 16es DE FINALE » and its « CONSO … » rounds: the cup is the
+  // middle part, and the consolation bracket is a competition of its own. Every round of either is one
+  // chip — the first live run showed three chips for one cup.
+  const parts = upper.split(/\s+-\s+/);
+  if (parts[0]?.startsWith("COUPE DEPARTEMENTALE") && parts[1]) {
+    const conso = parts.slice(2).some((part) => /\bCONSO/.test(part));
+    return `dep-${slug(parts[1])}${conso ? "-conso" : ""}`;
+  }
   return upper
     .replace(ROUND, "")
     .normalize("NFD")
@@ -45,19 +61,25 @@ const LABELS: Record<string, string> = {
 /** The chip's label; an unforeseen cup gets its own heading back, in sentence case. */
 export function competitionLabelFr(key: CompetitionKey, sampleHeading?: string): string {
   if (LABELS[key]) return LABELS[key]!;
+  if (key.startsWith("dep-") && sampleHeading) {
+    const cup = sampleHeading.split(/\s+-\s+/)[1] ?? "";
+    const name = cup.toLocaleLowerCase("fr-FR").replace(/^\w/, (letter) => letter.toLocaleUpperCase("fr-FR"));
+    return key.endsWith("-conso") ? `${name} · consolante` : name;
+  }
   const base = (sampleHeading ?? key).replace(ROUND, "").toLocaleLowerCase("fr-FR").trim();
   return base.replace(/^\w/, (letter) => letter.toLocaleUpperCase("fr-FR"));
 }
 
 /** Championnat first, then the Challenge, then the cups from Or to Bronze, then anything else. */
 const ORDER = ["championnat", "challenge", "coupe-or", "coupe-argent", "coupe-bronze"];
+// Departmental cups after the Coupe IDF, in name order (the consolation right after its cup).
 export function sortCompetitionKeys(keys: Iterable<CompetitionKey>): CompetitionKey[] {
   const rank = (key: string) => (ORDER.includes(key) ? ORDER.indexOf(key) : ORDER.length);
   return [...new Set(keys)].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
-/** A knockout, where a lost tie ends the run: a « coupe-* » key. */
-export const isKnockout = (key: CompetitionKey) => key.startsWith("coupe-");
+/** A knockout, where a lost tie ends the run: the Coupe IDF's levels and the departmental cups. */
+export const isKnockout = (key: CompetitionKey) => key.startsWith("coupe-") || key.startsWith("dep-");
 
 export type TeamCompetitionStats = {
   played: number;

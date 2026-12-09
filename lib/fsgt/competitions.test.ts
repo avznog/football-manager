@@ -15,7 +15,11 @@ describe("competitionKeyOf", () => {
     expect(competitionKeyOf("COUPE ILE DE FRANCE - CHALLENGE AUTOMNE - T2")).toBe("challenge");
     expect(competitionKeyOf("COUPE ILE DE FRANCE - 32e DE FINALE - BRONZE")).toBe("coupe-bronze");
     expect(competitionKeyOf("COUPE ILE DE FRANCE - 16e DE FINALE - OR")).toBe("coupe-or");
-    expect(competitionKeyOf("COUPE 75 - Conso cadrage")).toBe("coupe-75-conso-cadrage");
+    // One chip for every round of a departmental cup, and one for its consolation bracket.
+    expect(competitionKeyOf("COUPE DEPARTEMENTALE - COUPE 75 - 16es DE FINALE")).toBe("dep-coupe-75");
+    expect(competitionKeyOf("COUPE DEPARTEMENTALE - COUPE 75 - CONSO 16es DE FINALE")).toBe("dep-coupe-75-conso");
+    expect(competitionKeyOf("COUPE DEPARTEMENTALE - COUPE 75 - CONSO CADRAGE")).toBe("dep-coupe-75-conso");
+    expect(competitionLabelFr("dep-coupe-75-conso", "COUPE DEPARTEMENTALE - COUPE 75 - CONSO CADRAGE")).toBe("Coupe 75 · consolante");
   });
 
   it("labels and orders them: Championnat, Challenge, then the cups from Or to Bronze", () => {

@@ -285,20 +285,21 @@ function TeamName({ row, ourNorm }: { row: GroupTeamRow; ourNorm: string | null 
 function TeamFigures({ overview }: { overview: FsgtOverview }) {
   const rows = [...overview.teams].sort((a, b) => b.stats.goalsFor / Math.max(1, b.stats.played) - a.stats.goalsFor / Math.max(1, a.stats.played));
   return (
-    <Card title="Les équipes en chiffres" description="Buts marqués et encaissés par match, et les cinq derniers résultats." flush>
+    <Card title="Les équipes en chiffres" description="Les cinq derniers résultats, et les buts par match." flush>
       <ul className="divide-y divide-border/60">
         {rows.map((row) => (
-          <li
-            key={row.norm}
-            className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm", row.norm === overview.view.ourNorm && "bg-accent/10")}
-          >
-            <span className="min-w-0 flex-1">
-              <TeamName row={row} ourNorm={overview.view.ourNorm} />
-            </span>
-            <span className="text-xs text-ink-muted tabular-nums">
-              {perMatch(row.stats.goalsFor, row.stats.played)} marqués · {perMatch(row.stats.goalsAgainst, row.stats.played)} encaissés
-            </span>
-            <FormStrip form={row.stats.form} />
+          <li key={row.norm} className={cn("px-4 py-2 text-sm", row.norm === overview.view.ourNorm && "bg-accent/10")}>
+            {/* Two lines: the name and the form, then the figures. One line squeezed the name into a
+                narrow column that ran over the figures on a phone. */}
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0">
+                <TeamName row={row} ourNorm={overview.view.ourNorm} />
+              </span>
+              <FormStrip form={row.stats.form} />
+            </div>
+            <p className="text-xs text-ink-muted tabular-nums">
+              {perMatch(row.stats.goalsFor, row.stats.played)} marqués · {perMatch(row.stats.goalsAgainst, row.stats.played)} encaissés par match
+            </p>
           </li>
         ))}
       </ul>
