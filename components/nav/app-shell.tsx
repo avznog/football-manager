@@ -20,6 +20,8 @@ export type AppShellProps = {
    * Said on every screen, because everything he does there is done to somebody else's team.
    */
   adminView?: boolean;
+  /** The team is linked to the FSGT: the « FSGT » tab is shown (decision 246). */
+  hasFsgt?: boolean;
   children: React.ReactNode;
 };
 
@@ -74,6 +76,7 @@ export function AppShell({
   isCoach,
   isSuperAdmin = false,
   adminView = false,
+  hasFsgt = false,
   children,
 }: AppShellProps) {
   const clubColor = parseHex(team.primaryColor) ? team.primaryColor : undefined;
@@ -146,7 +149,7 @@ export function AppShell({
             adminView ? "top-30 h-[calc(100dvh-7.5rem)]" : "top-14 h-[calc(100dvh-3.5rem)]",
           )}
         >
-          <SidebarNav />
+          <SidebarNav hasFsgt={hasFsgt} />
           {isCoach ? (
             <p className="mt-3 px-4">
               <Badge variant="accent">Coach</Badge>
@@ -193,7 +196,7 @@ export function AppShell({
         </main>
       </div>
 
-      <BottomNav />
+      <BottomNav hasFsgt={hasFsgt} />
     </div>
   );
 }

@@ -50,7 +50,8 @@ const CHIP_BASE =
   "ring-1 ring-inset transition-colors active:scale-[0.97] active:bg-surface-2 " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
-function Chip({
+/** One filter chip, shared with the « FSGT » tab so the two filters are the same control (backlog 7). */
+export function Chip({
   href,
   active,
   children,
@@ -85,6 +86,10 @@ function Chip({
  * and a second line here would push the whole season below the fold. With a single competition there
  * is nothing to choose between, so the row is not rendered at all.
  */
+/** The strip the chips sit in: full-bleed on a phone, a fade on the right saying it scrolls. */
+export const CHIP_STRIP_CLASS =
+  "-mx-4 overflow-x-auto px-4 pr-10 pb-1 [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] md:-mx-6 md:px-6 md:[mask-image:none]";
+
 export function CompetitionFilter({
   query,
   competitions,

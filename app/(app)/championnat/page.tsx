@@ -19,14 +19,18 @@ import { requireTeamContext } from "@/lib/auth/dal";
 import { fsgtDayFr, fsgtFetchedFr, fsgtOutcomeFor, fsgtResultFr, fsgtRoundFr, rankFr } from "@/lib/fsgt/labels";
 import { normalizeTeamName } from "@/lib/fsgt/normalize";
 import type { FsgtMatch } from "@/lib/fsgt/parse";
-import { type ChampionshipView, getChampionship, getFsgtLink } from "@/lib/fsgt/queries";
+import { type ChampionshipView, type FsgtOverview, type GroupTeamRow, getFsgtLink, getFsgtOverview } from "@/lib/fsgt/queries";
+import { CHIP_STRIP_CLASS, Chip } from "../stats/_components/filters";
 
-export const metadata = { title: "Championnat" };
+export const metadata = { title: "FSGT" };
 
 const opponentHref = (name: string) => `/championnat/equipe/${encodeURIComponent(normalizeTeamName(name))}`;
 
-export default async function ChampionshipPage() {
-  const { team } = await requireTeamContext();
+/** `?competition=` — the chip's key (`lib/fsgt/competitions.ts`); « championnat » by default. */
+const COMPETITION_PARAM = "competition";
+
+export default async function ChampionshipPage({ searchParams }: PageProps<"/championnat">) {
+  const [{ team }, params] = await Promise.all([requireTeamContext(), searchParams]);
   const link = await getFsgtLink(team.id);
 
   if (!link) {
@@ -45,20 +49,47 @@ export default async function ChampionshipPage() {
     );
   }
 
-  const view = await getChampionship(link);
+  const raw = params[COMPETITION_PARAM];
+  const overview = await getFsgtOverview(link, typeof raw === "string" ? raw : null);
+  const view = overview.view;
 
   return (
     <PageContainer width="wide" className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
-      <header className="lg:col-span-2">
-        <h1 className="text-xl font-bold tracking-tight text-ink md:text-2xl">Championnat</h1>
-        <p className="mt-0.5 text-sm text-ink-muted">{view.group?.title ?? "La poule FSGT de l’équipe"}</p>
+      <header className="space-y-3 lg:col-span-2">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-ink md:text-2xl">FSGT</h1>
+          <p className="mt-0.5 text-sm text-ink-muted">{view.group?.title ?? "La poule FSGT de l’équipe"}</p>
+        </div>
+        {/* The same control as the competition filter of /stats (backlog 7): one chip per competition
+            the group's teams play, the league and each cup separately. */}
+        <nav aria-label="Filtrer par compétition" className={CHIP_STRIP_CLASS}>
+          <div className="flex w-max gap-2">
+            {overview.competitions.map((competition) => (
+              <Chip
+                key={competition.key}
+                href={competition.key === "championnat" ? "/championnat" : `/championnat?${COMPETITION_PARAM}=${competition.key}`}
+                active={competition.key === overview.active}
+              >
+                {competition.label}
+              </Chip>
+            ))}
+          </div>
+        </nav>
       </header>
 
-      <Standings view={view} />
-      <div className="space-y-6">
-        <Cups view={view} />
-        <Rounds view={view} />
-      </div>
+      {overview.active === "championnat" ? (
+        <>
+          <div className="space-y-6">
+            <Standings view={view} />
+            <TeamFigures overview={overview} />
+          </div>
+          <Rounds view={view} />
+        </>
+      ) : overview.active === "challenge" ? (
+        <Challenge overview={overview} />
+      ) : (
+        <Knockout overview={overview} />
+      )}
 
       <p className="text-xs text-ink-subtle lg:col-span-2">
         Données FSGT Île-de-France
@@ -224,28 +255,118 @@ function Rounds({ view }: { view: ChampionshipView }) {
 
 const CUP_FR = { OR: "Coupe IDF Or", ARGENT: "Coupe IDF Argent", BRONZE: "Coupe IDF Bronze" } as const;
 
-function Cups({ view }: { view: ChampionshipView }) {
-  const { ties, challenge } = view.cups;
-  if (ties.length === 0 && !challenge) return null;
+const perMatch = (goals: number, played: number) =>
+  played === 0 ? "—" : (goals / played).toLocaleString("fr-FR", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+
+function FormStrip({ form }: { form: GroupTeamRow["stats"]["form"] }) {
+  if (form.length === 0) return <span className="text-ink-subtle">—</span>;
   return (
-    <Card title="Coupes" flush>
-      {challenge ? (
-        <p className="px-4 pb-3 text-sm text-ink-muted">
-          Challenge d’automne : <span className="font-semibold text-ink">{rankFr(challenge.rank)}</span> d’Île-de-France
-          {challenge.cup ? <>, qualifiée pour la <span className="font-semibold text-ink">{CUP_FR[challenge.cup]}</span></> : null}.
-          {challenge.validatedOn ? <span className="block text-xs text-ink-subtle">Classement du {challenge.validatedOn}.</span> : null}
-        </p>
-      ) : null}
-      <ul className="divide-y divide-border/60 border-t border-border/60">
-        {[...ties].reverse().map((match) => (
-          <li key={`${match.date}-${match.competition}`} className="py-0.5">
-            <p className="px-4 pt-2 text-xs font-semibold text-ink-muted">{fsgtRoundFr(match.competition)}</p>
-            <ul>
-              <MatchLine match={match} ourNorm={view.ourNorm} />
-            </ul>
+    <span className="inline-flex gap-0.5" aria-label={`Forme : ${form.join(" ")}`}>
+      {form.map((letter, index) => (
+        <Badge key={index} variant={letter === "V" ? "success" : letter === "D" ? "danger" : "neutral"} solid aria-hidden>
+          {letter}
+        </Badge>
+      ))}
+    </span>
+  );
+}
+
+function TeamName({ row, ourNorm }: { row: GroupTeamRow; ourNorm: string | null }) {
+  return row.norm === ourNorm ? (
+    <span className="font-semibold text-ink">{row.name}</span>
+  ) : (
+    <Link href={opponentHref(row.name)} className="inline-flex min-h-11 items-center text-accent">
+      {row.name}
+    </Link>
+  );
+}
+
+/** « Les équipes en chiffres »: goals per match and the last five, for each team of the group. */
+function TeamFigures({ overview }: { overview: FsgtOverview }) {
+  const rows = [...overview.teams].sort((a, b) => b.stats.goalsFor / Math.max(1, b.stats.played) - a.stats.goalsFor / Math.max(1, a.stats.played));
+  return (
+    <Card title="Les équipes en chiffres" description="Buts marqués et encaissés par match, et les cinq derniers résultats." flush>
+      <ul className="divide-y divide-border/60">
+        {rows.map((row) => (
+          <li
+            key={row.norm}
+            className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm", row.norm === overview.view.ourNorm && "bg-accent/10")}
+          >
+            <span className="min-w-0 flex-1">
+              <TeamName row={row} ourNorm={overview.view.ourNorm} />
+            </span>
+            <span className="text-xs text-ink-muted tabular-nums">
+              {perMatch(row.stats.goalsFor, row.stats.played)} marqués · {perMatch(row.stats.goalsAgainst, row.stats.played)} encaissés
+            </span>
+            <FormStrip form={row.stats.form} />
           </li>
         ))}
       </ul>
     </Card>
+  );
+}
+
+/** The Challenge d'Automne: each team's four qualifying ties, and its IDF rank. */
+function Challenge({ overview }: { overview: FsgtOverview }) {
+  const rows = [...overview.teams].sort(
+    (a, b) => (a.challenge?.rank ?? Number.MAX_SAFE_INTEGER) - (b.challenge?.rank ?? Number.MAX_SAFE_INTEGER),
+  );
+  return (
+    <Card
+      title="Challenge d’automne"
+      description="Le tour qualificatif des coupes : le rang en Île-de-France décide de la coupe jouée ensuite."
+      className="lg:col-span-2"
+      flush
+    >
+      <ul className="divide-y divide-border/60">
+        {rows.map((row) => (
+          <li key={row.norm} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm", row.norm === overview.view.ourNorm && "bg-accent/10")}>
+            <span className="w-12 shrink-0 text-xs text-ink-subtle tabular-nums">
+              {row.challenge ? rankFr(row.challenge.rank) : "—"}
+            </span>
+            <span className="min-w-0 flex-1">
+              <TeamName row={row} ourNorm={overview.view.ourNorm} />
+              <span className="block text-xs text-ink-muted tabular-nums">
+                {row.stats.played} joués · {row.stats.won} G {row.stats.drawn} N {row.stats.lost} P · {row.stats.goalsFor}–{row.stats.goalsAgainst}
+                {row.challenge?.cup ? ` · ${CUP_FR[row.challenge.cup]}` : ""}
+              </span>
+            </span>
+            <FormStrip form={row.stats.form} />
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/** A knockout cup: the group's teams in it, each with its ties, and whether it is still in. */
+function Knockout({ overview }: { overview: FsgtOverview }) {
+  if (overview.teams.length === 0) {
+    return (
+      <Card title="Coupe" className="lg:col-span-2">
+        <p className="text-sm text-ink-muted">Aucune équipe de la poule n’y joue.</p>
+      </Card>
+    );
+  }
+  return (
+    <div className="space-y-6 lg:col-span-2 lg:grid lg:grid-cols-2 lg:gap-6 lg:space-y-0">
+      {overview.teams.map((row) => {
+        const out = row.ties.some((tie) => fsgtOutcomeFor(tie, row.norm, normalizeTeamName) === "D");
+        return (
+          <Card key={row.norm} title={<TeamName row={row} ourNorm={overview.view.ourNorm} />} description={out ? "Éliminé" : "Encore en course"} flush>
+            <ul className="divide-y divide-border/60">
+              {row.ties.map((match) => (
+                <li key={`${match.date}-${match.competition}`} className="py-0.5">
+                  <p className="px-4 pt-2 text-xs font-semibold text-ink-muted">{fsgtRoundFr(match.competition)}</p>
+                  <ul>
+                    <MatchLine match={match} ourNorm={overview.view.ourNorm} />
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        );
+      })}
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-# Imports the FSGT Île-de-France's archived 7-a-side matches into production (decision 245), for the
+# Imports the FSGT Île-de-France's archived 7-a-side matches into production or dev (decision 245), for the
 # opponents' past seasons on the « Championnat » pages. Manual only: the archives are static, so it is
 # run once, then with one season when the FSGT archives a new one.
 #
@@ -11,6 +11,12 @@ name: fsgt-archives
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: "Which database: prod or dev (each needs its own import)"
+        required: true
+        type: choice
+        default: prod
+        options: [prod, dev]
       seasons:
         description: "FSGT season ids, space-separated (21 is 2025/26). Empty = every archived season."
         required: false
@@ -31,7 +37,7 @@ concurrency:
 
 jobs:
   import:
-    name: FSGT archives → production
+    name: FSGT archives → ${{ inputs.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
@@ -48,7 +54,7 @@ jobs:
           VPS_USER: ${{ vars.VPS_USER }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-          PROD_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          PROD_DATABASE_URL: ${{ inputs.target == 'dev' && secrets.DEV_DATABASE_URL || secrets.PROD_DATABASE_URL }}
         run: |
           for name in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS PROD_DATABASE_URL; do
             if [ -z "${!name}" ]; then echo "::error::$name is not set — docs/DEPLOY.md « On the VPS »." && exit 1; fi
@@ -84,12 +90,14 @@ jobs:
         env:
           INPUT_SEASONS: ${{ inputs.seasons }}
           INPUT_COMMIT: ${{ inputs.commit }}
+          INPUT_TARGET: ${{ inputs.target }}
         run: |
           args=()
           for season in $INPUT_SEASONS; do
             case "$season" in (*[!0-9]*|'') echo "::error::« $season » is not a season id." && exit 1 ;; esac
             args+=(--season "$season")
           done
-          if [ "$INPUT_COMMIT" = "true" ]; then args+=(--commit --production); fi
+          if [ "$INPUT_COMMIT" = "true" ]; then args+=(--commit); fi
+          if [ "$INPUT_COMMIT" = "true" ] && [ "$INPUT_TARGET" = "prod" ]; then args+=(--production); fi
           echo "::notice::scripts/import-fsgt-archives.mts ${args[*]}"
           npx tsx --conditions=react-server scripts/import-fsgt-archives.mts "${args[@]}"

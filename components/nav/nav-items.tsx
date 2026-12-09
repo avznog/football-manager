@@ -64,6 +64,27 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
 ];
 
+/**
+ * « FSGT » (backlog 7, decision 246): the league, the cups and the other teams, as the FSGT
+ * Île-de-France publishes them. A fifth tab, before « Moi », for a team linked to the FSGT only — a
+ * team that is not has no such page, and a tab to an empty state would be a tab nobody needs.
+ */
+export const FSGT_ITEM: NavItem = {
+  label: "FSGT",
+  href: "/championnat",
+  icon: (
+    <svg {...iconProps}>
+      <path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4" />
+    </svg>
+  ),
+};
+
+/** The tabs for this team: the four, plus « FSGT » before « Moi » when the team is linked. */
+export function navItemsFor(hasFsgt: boolean): readonly NavItem[] {
+  if (!hasFsgt) return NAV_ITEMS;
+  return [...NAV_ITEMS.slice(0, 3), FSGT_ITEM, ...NAV_ITEMS.slice(3)];
+}
+
 /** A tab is active on its own route and on anything nested under it. */
 export function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);

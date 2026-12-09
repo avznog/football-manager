@@ -12,6 +12,15 @@ import { cache } from "react";
 import { db } from "@/db/client";
 import { fsgtArchiveMatches, matches, teams } from "@/db/schema";
 import { getMatchScores } from "@/lib/match/queries";
+import {
+  type CompetitionKey,
+  type TeamCompetitionStats,
+  competitionKeyOf,
+  competitionLabelFr,
+  isKnockout,
+  sortCompetitionKeys,
+  teamCompetitionStats,
+} from "./competitions";
 import { normalizeTeamName } from "./normalize";
 import {
   type FsgtChallengeRank,
@@ -263,5 +272,98 @@ export async function getOpponentCard(link: FsgtLink, opponentName: string): Pro
         against: isHome ? match.away.name : match.home.name,
       };
     }),
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* The « FSGT » tab: every team of our group, one competition at a time        */
+/* -------------------------------------------------------------------------- */
+
+export type GroupTeamRow = {
+  name: string;
+  norm: string;
+  fsgtId: number | null;
+  stats: TeamCompetitionStats;
+  /** Challenge only: the team's IDF rank and the cup it qualified for. */
+  challenge: FsgtChallengeRank | null;
+  /** Knockouts only: the team's ties in that cup, newest first. */
+  ties: FsgtMatch[];
+};
+
+export type FsgtOverview = {
+  view: ChampionshipView;
+  competitions: { key: CompetitionKey; label: string }[];
+  active: CompetitionKey;
+  teams: GroupTeamRow[];
+};
+
+/**
+ * The tab's data for one competition (backlog 7). Every team of our group, with its figures in that
+ * competition computed from **its own FSGT page** — the group page only holds the league — so the first
+ * visit ever fetches each team's page once (a second apart); after that they come from the cache.
+ */
+export async function getFsgtOverview(link: FsgtLink, requested: string | null): Promise<FsgtOverview> {
+  const view = await getChampionship(link);
+  const group = await getGroupPage(link.groupId);
+
+  // The group's teams, with their FSGT ids from the group page's matches, in table order.
+  const ids = new Map<string, number>();
+  for (const match of group?.data.matches ?? []) {
+    for (const team of [match.home, match.away]) {
+      if (team.fsgtId !== null) ids.set(normalizeTeamName(team.name), team.fsgtId);
+    }
+  }
+  const names = (group?.data.standings ?? []).map((row) => row.team);
+  for (const match of group?.data.matches ?? []) {
+    for (const team of [match.home, match.away]) {
+      if (!names.some((name) => normalizeTeamName(name) === normalizeTeamName(team.name)) && !/^EXEMPT$/i.test(team.name)) {
+        names.push(team.name);
+      }
+    }
+  }
+
+  const pages = new Map<string, FsgtMatch[]>();
+  for (const name of names) {
+    const id = ids.get(normalizeTeamName(name));
+    if (id === undefined) continue;
+    const page = await getTeamPage(id);
+    if (page) pages.set(normalizeTeamName(name), page.data.matches);
+  }
+
+  const headings = new Map<CompetitionKey, string>();
+  for (const matchesOf of pages.values()) {
+    for (const match of matchesOf) {
+      const key = competitionKeyOf(match.competition);
+      if (!headings.has(key)) headings.set(key, match.competition);
+    }
+  }
+  headings.set("championnat", headings.get("championnat") ?? "CHAMPIONNAT");
+  const keys = sortCompetitionKeys(headings.keys());
+  const active = requested && keys.includes(requested) ? requested : "championnat";
+
+  const challenge = active === "challenge" ? await getChallenge() : null;
+
+  const teams: GroupTeamRow[] = names.map((name) => {
+    const norm = normalizeTeamName(name);
+    const matchesOf = active === "championnat" ? (group?.data.matches ?? []) : (pages.get(norm) ?? []);
+    return {
+      name,
+      norm,
+      fsgtId: ids.get(norm) ?? null,
+      stats: teamCompetitionStats(matchesOf, norm, active, normalizeTeamName),
+      challenge: challenge ? challengeRankOf(challenge.data, name, normalizeTeamName) : null,
+      ties: isKnockout(active)
+        ? (pages.get(norm) ?? [])
+            .filter((match) => competitionKeyOf(match.competition) === active)
+            .sort((a, b) => b.date.localeCompare(a.date))
+        : [],
+    };
+  });
+
+  return {
+    view,
+    competitions: keys.map((key) => ({ key, label: competitionLabelFr(key, headings.get(key)) })),
+    active,
+    teams: isKnockout(active) ? teams.filter((team) => team.ties.length > 0) : teams,
   };
 }

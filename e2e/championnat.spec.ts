@@ -17,14 +17,17 @@ test("le classement FSGT, nos coupes, pour tous ; le lien, pour le coach", async
   await test.step("the coach reads the FSGT's own table, our row marked, and our cups", async () => {
     await login(page, fixture.coach.username, fixture.password);
     await page.goto("/championnat");
-    await expect(page.getByRole("heading", { level: 1, name: "Championnat" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "FSGT" })).toBeVisible();
     const rows = page.locator("tbody tr");
     await expect(rows).toHaveCount(10);
     await expect(rows.first()).toContainText("MINCHESTER PARIS");
     await expect(rows.first()).toContainText("21");
     await expect(page.locator('tbody tr[aria-current="true"]')).toContainText("LES 7 ORTEILS DE LA MAIN");
+    // The chips: the league, then our cups as our own FSGT page lists them.
+    await expect(page.getByRole("link", { name: "Championnat", exact: true })).toHaveAttribute("aria-current", "true");
+    await page.getByRole("link", { name: "Challenge d’automne", exact: true }).click();
     await expect(page.getByText(/159e/)).toBeVisible();
-    await expect(page.getByText("Coupe IDF Bronze")).toBeVisible();
+    await expect(page.getByText(/Coupe IDF Bronze/).first()).toBeVisible();
   });
 
   await test.step("a player reads the same page", async () => {

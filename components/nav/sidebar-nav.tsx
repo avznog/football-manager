@@ -5,16 +5,16 @@ import { usePathname } from "next/navigation";
 
 import { cn } from "@/components/ui/cn";
 
-import { NAV_ITEMS, isSidebarActivePath } from "./nav-items";
+import { isSidebarActivePath, navItemsFor } from "./nav-items";
 
 /** Vertical navigation used inside the desktop sidebar. */
-export function SidebarNav() {
+export function SidebarNav({ hasFsgt = false }: { hasFsgt?: boolean }) {
   const pathname = usePathname();
 
   return (
     <nav aria-label="Navigation principale" className="px-2">
       <ul className="space-y-1">
-        {NAV_ITEMS.map((item) => {
+        {navItemsFor(hasFsgt).map((item) => {
           const active = isSidebarActivePath(pathname, item.href);
           return (
             <li key={item.href}>
