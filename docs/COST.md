@@ -9,16 +9,16 @@ at the end of a feature batch or before a release, in the same PR as the work.
 
 | Machine | Measured | Period covered | Cost, list price | Bedrock eu. ≈ +10 % | Messages |
 |---|---|---|---:|---:|---:|
-| Linux (`benjamingonzva`) | 2026-12-09 | 2026-09-23 → 2026-12-09 | $1,966.47 | ≈ $2,163 | 14,407 |
+| Linux (`benjamingonzva`) | 2026-12-09 | 2026-09-23 → 2026-12-09 | $2,002.42 | ≈ $2,203 | 14,548 |
 | Mac | *to be measured on the Mac* | — | — | — | — |
-| **Total** | | | **$1,966.47 — partial, Mac missing** | **≈ $2,163** | **14,407** |
+| **Total** | | | **$2,002.42 — partial, Mac missing** | **≈ $2,203** | **14,548** |
 
 By model, Linux, 2026-12-09:
 
 | Model | Cost (USD) | Messages |
 |---|---:|---:|
 | `claude-opus-5` | 1,350.03 | 10,731 |
-| `claude-opus-5-5` | 609.08 | 3,507 |
+| `claude-opus-5-5` | 645.03 | 3,648 |
 | `claude-sonnet-4-5` | 7.36 | 169 |
 
 Refresh, keeping the entries whose `workspaceKey` is this repository's path on that machine (on Linux
@@ -41,13 +41,13 @@ Same rule as the cost: one row per machine, each session refreshes only its own.
 
 | Machine | Measured | Period covered | The owner (30 min · 15 min) | Claude, main (30 · 15) | Subagents (30 · 15) |
 |---|---|---|---:|---:|---:|
-| Linux (`benjamingonzva`) | 2026-12-09 | 2026-09-23 → 2026-12-09 | **7.7 h** · 6.1 h, 328 msgs | **59.6 h** · 55.1 h | **29.7 h** · 29.4 h |
+| Linux (`benjamingonzva`) | 2026-12-09 | 2026-09-23 → 2026-12-09 | **8.8 h** · 6.5 h, 338 msgs | **60.7 h** · 56.2 h | **29.7 h** · 29.4 h |
 | Mac | *to be measured on the Mac* | — | — | — | — |
-| **Total** | | | **7.7 h** · 6.1 h | **59.6 h** · 55.1 h | **29.7 h** · 29.4 h |
+| **Total** | | | **8.8 h** · 6.5 h | **60.7 h** · 56.2 h | **29.7 h** · 29.4 h |
 
 *Total = sum of machines, partial until the Mac row exists. The owner's hours are a union within one
 machine; summing two machines may slightly overcount an hour he spent on both at once.* The Linux period
-matches the git history (first commit 2026-09-23, 277 commits on 24 days).
+matches the git history (first commit 2026-09-23, 291 commits on 25 days).
 
 **A minimum, like the cost above.** A row counts only the transcripts still on that machine's disk: one
 deleted by Claude Code's clean-up is gone from both figures. **Time outside Claude
