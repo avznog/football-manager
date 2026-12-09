@@ -18,6 +18,7 @@ import { PageContainer } from "@/components/ui/page-container";
 import { requireTeamContext } from "@/lib/auth/dal";
 import { fsgtDayFr, fsgtFetchedFr, fsgtOutcomeFor, fsgtResultFr, fsgtRoundFr, rankFr } from "@/lib/fsgt/labels";
 import { normalizeTeamName } from "@/lib/fsgt/normalize";
+import { tieWinner } from "@/lib/fsgt/bracket";
 import type { FsgtMatch } from "@/lib/fsgt/parse";
 import { type ChampionshipView, type FsgtOverview, type GroupTeamRow, getFsgtLink, getFsgtOverview } from "@/lib/fsgt/queries";
 import { CHIP_STRIP_CLASS, Chip } from "../stats/_components/filters";
@@ -186,30 +187,68 @@ function Standings({ view }: { view: ChampionshipView }) {
   );
 }
 
+/**
+ * A match as a little scoreboard (backlog 7: « equipe 1 5 : equipe 2 2 avec en gras le vainqueur »):
+ * each team on its line with its goals, the winner in bold. Two lines rather than one, because two FSGT
+ * names (« LE CERCLE DES DRIBBLEURS DISPARUS ») never fit side by side on a phone.
+ */
+function ScoreLines({ match, ourNorm, linked }: { match: FsgtMatch; ourNorm: string | null; linked?: ReadonlySet<string> }) {
+  const winner = tieWinner(match);
+  const played = match.result.kind === "played" ? match.result : null;
+  const side = (which: "home" | "away") => {
+    const team = match[which];
+    const norm = normalizeTeamName(team.name);
+    const goals = played ? played[which] : null;
+    const mark = played ? played[which === "home" ? "homeMark" : "awayMark"] : null;
+    const name =
+      norm === ourNorm || /^EXEMPT$/i.test(team.name) || (linked && !linked.has(norm)) ? (
+        team.name
+      ) : (
+        <Link href={opponentHref(team.name)} className="hover:text-accent">
+          {team.name}
+        </Link>
+      );
+    return (
+      <span
+        className={cn(
+          "flex items-baseline justify-between gap-3",
+          winner === which ? "font-semibold text-ink" : winner ? "text-ink-muted" : "text-ink",
+        )}
+      >
+        <span className="min-w-0">{name}</span>
+        {goals !== null ? (
+          <span className="shrink-0 tabular-nums">
+            {mark ? <span className="mr-1 text-xs font-normal text-ink-subtle">{mark === "F" ? "forf." : "pén."}</span> : null}
+            {goals}
+          </span>
+        ) : null}
+      </span>
+    );
+  };
+  return (
+    <span className="block space-y-0.5">
+      {side("home")}
+      {side("away")}
+      {played ? null : <span className="block text-xs text-ink-muted">{fsgtResultFr(match.result)}</span>}
+    </span>
+  );
+}
+
 function MatchLine({ match, ourNorm }: { match: FsgtMatch; ourNorm: string | null }) {
   const outcome = ourNorm ? fsgtOutcomeFor(match, ourNorm, normalizeTeamName) : null;
-  const team = (name: string) =>
-    normalizeTeamName(name) === ourNorm ? (
-      <span className="font-semibold text-ink">{name}</span>
-    ) : (
-      <Link href={opponentHref(name)} className="text-ink hover:text-accent">
-        {name}
-      </Link>
-    );
   return (
     <li className="flex items-start gap-3 px-4 py-2.5 text-sm">
-      <span className="w-20 shrink-0 text-xs text-ink-subtle tabular-nums">{fsgtDayFr(match.date)}</span>
+      <span className="w-20 shrink-0 pt-0.5 text-xs text-ink-subtle tabular-nums">{fsgtDayFr(match.date)}</span>
       <span className="min-w-0 flex-1">
-        <span className="block">
-          {team(match.home.name)} <span className="text-ink-subtle">/</span> {team(match.away.name)}
-        </span>
-        <span className="block text-xs text-ink-muted tabular-nums">{fsgtResultFr(match.result)}</span>
+        <ScoreLines match={match} ourNorm={ourNorm} />
       </span>
-      {outcome ? (
-        <Badge variant={outcome === "V" ? "success" : outcome === "D" ? "danger" : "neutral"} solid aria-hidden>
-          {outcome}
-        </Badge>
-      ) : null}
+      <span className="w-5 shrink-0 pt-0.5 text-right">
+        {outcome ? (
+          <Badge variant={outcome === "V" ? "success" : outcome === "D" ? "danger" : "neutral"} solid aria-hidden>
+            {outcome}
+          </Badge>
+        ) : null}
+      </span>
     </li>
   );
 }
@@ -328,7 +367,8 @@ function Challenge({ overview }: { overview: FsgtOverview }) {
             <span className="min-w-0 flex-1">
               <TeamName row={row} ourNorm={overview.view.ourNorm} />
               <span className="block text-xs text-ink-muted tabular-nums">
-                {row.stats.played} joués · {row.stats.won} G {row.stats.drawn} N {row.stats.lost} P · {row.stats.goalsFor}–{row.stats.goalsAgainst}
+                {/* Only the count (the owner: the ties below say how many were won), and the cup it led to. */}
+                {row.stats.played} match{row.stats.played > 1 ? "s" : ""}
                 {row.challenge?.cup ? ` · ${CUP_FR[row.challenge.cup]}` : ""}
               </span>
             </span>
@@ -382,11 +422,78 @@ function TieLine({ tie, teamNorm }: { tie: FsgtMatch; teamNorm: string }) {
   );
 }
 
-/** A knockout cup: the group's teams in it, each with its ties, and whether it is still in. */
+/**
+ * A knockout cup: its whole draw, then the group's teams in it with their ties. The draw is one column
+ * per stage, a phone's width each, snapping as it is swiped (the owner: « une colonne pour les 32e, en
+ * scrollant vers le bas j'ai tous les matches, si je swipe à droite j'arrive sur la colonne 16e ») —
+ * not a canvas to pan around. The next column peeks in at the edge, so the swipe is there to be found.
+ */
 function Knockout({ overview }: { overview: FsgtOverview }) {
+  const linked = new Set(overview.teams.map((row) => row.norm));
+  const columns = overview.bracket ?? [];
+  return (
+    <>
+      <section aria-label="Le tableau" className="space-y-2 lg:col-span-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-base font-semibold text-ink">Le tableau</h2>
+          {columns.length > 1 ? <p className="text-xs text-ink-subtle">Glisse vers la droite pour les tours suivants</p> : null}
+        </div>
+        {columns.length === 0 ? (
+          <Card>
+            <p className="text-sm text-ink-muted">Le tableau de cette coupe n’a pas pu être lu sur le site de la FSGT.</p>
+          </Card>
+        ) : (
+          <ol className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2">
+            {columns.map((column) => (
+              <li key={column.label} className="w-[88%] shrink-0 snap-start sm:w-80" aria-label={column.label}>
+                <Card
+                  title={column.label}
+                  description={
+                    column.groupId === null
+                      ? "Tirage à venir"
+                      : `${column.ties.length} match${column.ties.length > 1 ? "s" : ""}`
+                  }
+                  flush
+                >
+                  {column.ties.length > 0 ? (
+                    <ul className="divide-y divide-border/60">
+                      {column.ties.map((tie) => {
+                        const ours = [tie.home.name, tie.away.name].some((name) => normalizeTeamName(name) === overview.view.ourNorm);
+                        return (
+                          <li
+                            key={`${tie.tieNumber}-${tie.home.name}`}
+                            className={cn("px-4 py-2.5 text-sm", ours && "bg-accent/10")}
+                            aria-current={ours ? "true" : undefined}
+                          >
+                            <p className="mb-1 text-xs text-ink-subtle tabular-nums">
+                              {tie.tieNumber ?? null}
+                              {tie.tieNumber ? " · " : null}
+                              {fsgtDayFr(tie.date)}
+                            </p>
+                            <ScoreLines match={tie} ourNorm={overview.view.ourNorm} linked={linked} />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : column.groupId !== null ? (
+                    <p className="px-4 pb-4 text-sm text-ink-muted">Aucun match lu sur cette page.</p>
+                  ) : null}
+                </Card>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+      <KnockoutTeams overview={overview} />
+    </>
+  );
+}
+
+/** The group's teams in a knockout, each with its ties, and whether it is still in. */
+function KnockoutTeams({ overview }: { overview: FsgtOverview }) {
   if (overview.teams.length === 0) {
     return (
-      <Card title="Coupe" className="lg:col-span-2">
+      <Card title="Les équipes de la poule" className="lg:col-span-2">
         <p className="text-sm text-ink-muted">Aucune équipe de la poule n’y joue.</p>
       </Card>
     );

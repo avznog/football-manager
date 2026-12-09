@@ -29,3 +29,7 @@ export function fsgtIdFromLink(link: string, key: "e" | "g"): number | null {
   const value = url.searchParams.get(key);
   return value && /^\d{1,7}$/.test(value) ? Number(value) : null;
 }
+
+/** The cups' indexes: a link to each knockout stage's page, as it is drawn. */
+export const FSGT_REGIONAL_CUP_URL = `${FSGT_BASE}/affi_creg.php?s=1`;
+export const FSGT_DEPARTMENTAL_CUP_URL = `${FSGT_BASE}/affi_cdep.php?s=1`;

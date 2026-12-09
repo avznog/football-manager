@@ -76,14 +76,31 @@ export default async function OpponentPage({ params }: PageProps<"/championnat/e
           <section className="border-t border-border/60 py-2">
             <h3 className="px-4 text-xs font-semibold text-ink-muted uppercase">Cette saison, sur la FSGT</h3>
             <ul className="divide-y divide-border/60">
-              {view.headToHead.fsgt.map((match) => (
-                <li key={`${match.date}-${match.competition}`} className="flex items-start gap-3 px-4 py-2 text-sm">
-                  <span className="w-20 shrink-0 text-xs text-ink-subtle tabular-nums">{fsgtDayFr(match.date)}</span>
-                  <span className="min-w-0 flex-1">
-                    <OurSide match={match} opponentNorm={view.norm} opponent={view.name} />
-                  </span>
-                </li>
-              ))}
+              {view.headToHead.fsgt.map((match) => {
+                const row = (
+                  <>
+                    <span className="w-20 shrink-0 text-xs text-ink-subtle tabular-nums">{fsgtDayFr(match.date)}</span>
+                    <span className="min-w-0 flex-1">
+                      <OurSide match={match} opponentNorm={view.norm} opponent={view.name} />
+                    </span>
+                  </>
+                );
+                // The same day against him in the app: straight to that match (backlog 7).
+                return (
+                  <li key={`${match.date}-${match.competition}`}>
+                    {match.appMatchId ? (
+                      <Link href={`/match/${match.appMatchId}`} className="flex min-h-11 items-start gap-3 px-4 py-2 text-sm hover:bg-surface-2">
+                        {row}
+                        <span aria-hidden="true" className="shrink-0 self-center text-accent">
+                          ›
+                        </span>
+                      </Link>
+                    ) : (
+                      <div className="flex items-start gap-3 px-4 py-2 text-sm">{row}</div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ) : null}

@@ -8117,3 +8117,9 @@ FSGT tab (nav item, chips, per-competition views, `lib/fsgt/competitions.ts` + t
 `scripts/pull-dev-db.sh`, `fsgt-archives.yml` target prod|dev, `FSGT_OFFLINE` for Playwright, CLAUDE.md's
 validation rule. The « no archives » report was dev having none imported. Validated locally on a dev copy
 before merging.
+
+Then, at the owner's request: scores as « Équipe 1  5 / Équipe 2  2 » with the winner in bold; Challenge rows
+reduced to « N matchs · Coupe IDF … »; a cup chip opens the whole draw, one snapping column per stage, the
+stages not yet drawn shown as « Tirage à venir » down to the final (`lib/fsgt/bracket.ts`, the two cup
+indexes parsed from saved fixtures); an FSGT row of « Contre nous » links to the app's match on the same
+Paris day, scheduled ones included.

@@ -36,10 +36,9 @@ export function competitionKeyOf(heading: string): CompetitionKey {
   // « COUPE DEPARTEMENTALE - COUPE 75 - 16es DE FINALE » and its « CONSO … » rounds: the cup is the
   // middle part, and the consolation bracket is a competition of its own. Every round of either is one
   // chip — the first live run showed three chips for one cup.
-  const parts = upper.split(/\s+-\s+/);
-  if (parts[0]?.startsWith("COUPE DEPARTEMENTALE") && parts[1]) {
-    const conso = parts.slice(2).some((part) => /\bCONSO/.test(part));
-    return `dep-${slug(parts[1])}${conso ? "-conso" : ""}`;
+  if (upper.startsWith("COUPE DEPARTEMENTALE")) {
+    const key = departmentalKeyOf(upper.replace(/^COUPE DEPARTEMENTALE\s+-\s+/, ""));
+    if (key) return key;
   }
   return upper
     .replace(ROUND, "")
@@ -48,6 +47,17 @@ export function competitionKeyOf(heading: string): CompetitionKey {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+}
+
+/**
+ * « COUPE 75 - Conso 16es DE FINALE » → `dep-coupe-75-conso`: the cup is the first part, and its
+ * consolation bracket a competition of its own. Shared with the departmental index's stage labels.
+ */
+export function departmentalKeyOf(label: string): CompetitionKey | null {
+  const parts = label.toUpperCase().split(/\s+-\s+/);
+  if (!parts[0] || parts.length < 2) return null;
+  const conso = parts.slice(1).some((part) => /\bCONSO/.test(part));
+  return `dep-${slug(parts[0])}${conso ? "-conso" : ""}`;
 }
 
 const LABELS: Record<string, string> = {

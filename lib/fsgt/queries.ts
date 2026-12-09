@@ -6,11 +6,12 @@ import "server-only";
  * objects; no FSGT data is ever written into the app's own matches.
  */
 
-import { and, asc, desc, eq, or, sql } from "drizzle-orm";
+import { asc, desc, eq, or, sql } from "drizzle-orm";
 import { cache } from "react";
 
 import { db } from "@/db/client";
 import { fsgtArchiveMatches, matches, teams } from "@/db/schema";
+import { dayKey } from "@/lib/calendar/time";
 import { getMatchScores } from "@/lib/match/queries";
 import {
   type CompetitionKey,
@@ -29,9 +30,12 @@ import {
   challengeRankOf,
   parseCalendarPage,
   parseChallengeTable,
+  parseDepartmentalCupIndex,
+  parseRegionalCupIndex,
 } from "./parse";
 import { getFsgtPage } from "./source";
-import { FSGT_CHALLENGE_URL, fsgtGroupUrl, fsgtTeamUrl } from "./urls";
+import { type BracketColumn, bracketColumns, tieOrder } from "./bracket";
+import { FSGT_CHALLENGE_URL, FSGT_DEPARTMENTAL_CUP_URL, FSGT_REGIONAL_CUP_URL, fsgtGroupUrl, fsgtTeamUrl } from "./urls";
 
 export type FsgtLink = { teamId: number; groupId: number };
 
@@ -129,7 +133,8 @@ export type OpponentView = {
   /** Our matches against him: in the app, in the FSGT this season, in the archives. */
   headToHead: {
     app: { matchId: string; date: string; goalsFor: number | null; goalsAgainst: number | null }[];
-    fsgt: FsgtMatch[];
+    /** With the app's own match of that day against him, when there is one, to link to it. */
+    fsgt: (FsgtMatch & { appMatchId: string | null })[];
     archives: ArchivedMatch[];
   };
   /** His archived seasons, matched by name, newest first, grouped by season. */
@@ -185,12 +190,15 @@ export async function getOpponent(teamId: string, link: FsgtLink, norm: string):
   }
 
   // The app's own matches against him: the coach's spelling, matched by the same rule.
+  // Every status: a scheduled match is what an upcoming FSGT row links to.
   const appRows = await db
-    .select({ id: matches.id, opponentName: matches.opponentName, kickoffAt: matches.kickoffAt })
+    .select({ id: matches.id, opponentName: matches.opponentName, kickoffAt: matches.kickoffAt, status: matches.status })
     .from(matches)
-    .where(and(eq(matches.teamId, teamId), eq(matches.status, "finished")))
+    .where(eq(matches.teamId, teamId))
     .orderBy(asc(matches.kickoffAt));
-  const appMatches = appRows.filter((row) => normalizeTeamName(row.opponentName) === norm);
+  const againstHim = appRows.filter((row) => normalizeTeamName(row.opponentName) === norm);
+  const appByDay = new Map(againstHim.map((row) => [dayKey(row.kickoffAt), row.id]));
+  const appMatches = againstHim.filter((row) => row.status === "finished");
   const scores = await getMatchScores(appMatches.map((row) => row.id));
 
   return {
@@ -209,7 +217,7 @@ export async function getOpponent(teamId: string, link: FsgtLink, norm: string):
           goalsAgainst: score?.goalsAgainst ?? null,
         };
       }),
-      fsgt: fsgtHeadToHead,
+      fsgt: fsgtHeadToHead.map((match) => ({ ...match, appMatchId: appByDay.get(match.date) ?? null })),
       archives: ourNorm
         ? archived.filter((match) => match.homeNorm === ourNorm || match.awayNorm === ourNorm).map(strip)
         : [],
@@ -295,7 +303,27 @@ export type FsgtOverview = {
   competitions: { key: CompetitionKey; label: string }[];
   active: CompetitionKey;
   teams: GroupTeamRow[];
+  /** A knockout's whole draw, one column per stage; null elsewhere, empty when the FSGT lists none. */
+  bracket: CupBracketColumn[] | null;
 };
+
+export type CupBracketColumn = BracketColumn & { ties: FsgtMatch[] };
+
+/**
+ * Every tie of one knockout, stage by stage, from the cups' indexes and each stage's page. Read through
+ * the same cache as the rest, so a stage page is fetched at most once every 12 hours.
+ */
+async function getCupBracket(key: CompetitionKey): Promise<CupBracketColumn[]> {
+  const index = key.startsWith("dep-")
+    ? await getFsgtPage(FSGT_DEPARTMENTAL_CUP_URL, parseDepartmentalCupIndex)
+    : await getFsgtPage(FSGT_REGIONAL_CUP_URL, parseRegionalCupIndex);
+  const columns: CupBracketColumn[] = [];
+  for (const column of bracketColumns(index?.data ?? [], key)) {
+    const page = column.groupId === null ? null : await getGroupPage(column.groupId);
+    columns.push({ ...column, ties: [...(page?.data.matches ?? [])].sort((a, b) => tieOrder(a) - tieOrder(b)) });
+  }
+  return columns;
+}
 
 /**
  * The tab's data for one competition (backlog 7). Every team of our group, with its figures in that
@@ -366,5 +394,6 @@ export async function getFsgtOverview(link: FsgtLink, requested: string | null):
     competitions: keys.map((key) => ({ key, label: competitionLabelFr(key, headings.get(key)) })),
     active,
     teams: isKnockout(active) ? teams.filter((team) => team.ties.length > 0) : teams,
+    bracket: isKnockout(active) ? await getCupBracket(active) : null,
   };
 }

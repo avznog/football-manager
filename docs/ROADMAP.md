@@ -2919,4 +2919,7 @@ tracked here. The unchecked lines above stay as history; this section is the sta
 - [x] Team page: played first, then the calendar; only the opponent per line; « Contre nous » from our side.
 - [x] Archives importable into dev (the « FC Copains » report).
 - [x] `scripts/pull-dev-db.sh` and the local validation rule in CLAUDE.md.
+- [x] Results as a two-line scoreboard, winner in bold; Challenge rows give only the match count and the cup.
+- [x] A knockout's whole draw, one swipeable column per stage (`lib/fsgt/bracket.ts`, from `affi_creg.php`
+      and `affi_cdep.php`); « Contre nous » rows link to the app's match of that day.
 - [ ] After merge: run **fsgt-archives** on dev (and on prod after the release), with « commit ».
