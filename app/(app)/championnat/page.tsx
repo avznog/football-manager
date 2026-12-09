@@ -333,10 +333,52 @@ function Challenge({ overview }: { overview: FsgtOverview }) {
               </span>
             </span>
             <FormStrip form={row.stats.form} />
+            {/* The ties behind the letters (the owner: « il me faut le détail des confrontations »). */}
+            {row.ties.length > 0 ? (
+              <ul className="mt-1 w-full space-y-0.5 border-l-2 border-border/60 pl-3">
+                {[...row.ties].reverse().map((tie) => (
+                  <TieLine key={`${tie.date}-${tie.competition}`} tie={tie} teamNorm={row.norm} />
+                ))}
+              </ul>
+            ) : null}
           </li>
         ))}
       </ul>
     </Card>
+  );
+}
+
+/** One tie from one team's side: « T2 · 29/09 · contre FC Hexagone · 3 – 2 », with its letter. */
+function TieLine({ tie, teamNorm }: { tie: FsgtMatch; teamNorm: string }) {
+  const isHome = normalizeTeamName(tie.home.name) === teamNorm;
+  const opponent = isHome ? tie.away.name : tie.home.name;
+  const letter = fsgtOutcomeFor(tie, teamNorm, normalizeTeamName);
+  const round = /\b(T\d+)\s*$/.exec(tie.competition)?.[1] ?? fsgtRoundFr(tie.competition);
+  let score: string;
+  if (tie.result.kind === "played") {
+    const own = isHome ? tie.result.home : tie.result.away;
+    const other = isHome ? tie.result.away : tie.result.home;
+    const marks = [tie.result.homeMark, tie.result.awayMark];
+    score = `${own} – ${other}${marks.includes("F") ? " forf." : marks.includes("P") ? " pén." : ""}`;
+  } else {
+    score = tie.result.kind === "exempt" ? "exempt" : "à venir";
+  }
+  return (
+    <li className="flex items-center gap-2 text-xs">
+      <span className="w-6 shrink-0 font-semibold text-ink-muted">{round}</span>
+      <span className="w-11 shrink-0 text-ink-subtle tabular-nums">{fsgtDayFr(tie.date).slice(0, 5)}</span>
+      <span className="min-w-0 flex-1 truncate text-ink">
+        {isHome ? "contre" : "à"} {opponent}
+      </span>
+      <span className="shrink-0 font-mono whitespace-nowrap text-ink tabular-nums">{score}</span>
+      <span className="w-5 shrink-0 text-right">
+        {letter ? (
+          <Badge variant={letter === "V" ? "success" : letter === "D" ? "danger" : "neutral"} solid aria-hidden>
+            {letter}
+          </Badge>
+        ) : null}
+      </span>
+    </li>
   );
 }
 

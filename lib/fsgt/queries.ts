@@ -286,7 +286,7 @@ export type GroupTeamRow = {
   stats: TeamCompetitionStats;
   /** Challenge only: the team's IDF rank and the cup it qualified for. */
   challenge: FsgtChallengeRank | null;
-  /** Knockouts only: the team's ties in that cup, newest first. */
+  /** Cups only: the team's ties in that cup, newest first. */
   ties: FsgtMatch[];
 };
 
@@ -352,7 +352,8 @@ export async function getFsgtOverview(link: FsgtLink, requested: string | null):
       fsgtId: ids.get(norm) ?? null,
       stats: teamCompetitionStats(matchesOf, norm, active, normalizeTeamName),
       challenge: challenge ? challengeRankOf(challenge.data, name, normalizeTeamName) : null,
-      ties: isKnockout(active)
+      // Every cup's ties, not only a knockout's: the owner wants the matches behind the letters.
+      ties: active !== "championnat"
         ? (pages.get(norm) ?? [])
             .filter((match) => competitionKeyOf(match.competition) === active)
             .sort((a, b) => b.date.localeCompare(a.date))
