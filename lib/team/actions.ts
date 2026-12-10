@@ -17,7 +17,7 @@ import { invites, sessions, teamMembers, teams, users } from "@/db/schema";
 import { assertCan } from "@/lib/auth/can";
 import { requireActor } from "@/lib/auth/dal";
 import { hashPassword } from "@/lib/auth/password";
-import { passwordSchema, type FormState, toFormState } from "@/lib/auth/validation";
+import { type FormState, toFormState } from "@/lib/auth/validation";
 import { formationShortLabelFr } from "@/db/reference";
 import { fsgtIdFromLink } from "@/lib/fsgt/urls";
 import { changeTeamFormation } from "@/lib/formation/change";
@@ -26,11 +26,12 @@ import { CREST_KEEP } from "./crest";
 import { wouldLeaveNoCoach } from "./coaches";
 import { coachPasswordResetRefusalFr } from "./password-reset";
 import { mintInvite } from "./provision";
-import { getActiveCoachIds } from "./queries";
+import { getActiveCoachIds, getPasswordResetTarget } from "./queries";
 import {
   createInviteSchema,
   memberTargetSchema,
   ratingCommentsFromForm,
+  resetMemberPasswordSchema,
   setTeamFormationSchema,
   teamRoleSchema,
   updateMemberSchema,
@@ -352,24 +353,29 @@ export async function removeMember(formData: FormData): Promise<void> {
   redirect("/equipe");
 }
 
+export type ResetMemberPasswordState = { done: true } | NonNullable<FormState> | undefined;
+
 /**
  * Sets a teammate's password for them — there is no email, so this is the only recovery path
- * (decision 008). Every one of their sessions is dropped, so a shared phone left logged in
- * does not survive the reset.
+ * (decision 008), and since decision 247 the player page offers it. Every one of their sessions is
+ * dropped, so a shared phone left logged in does not survive the reset.
+ *
+ * Never on the coach himself (`can()`), and only for an account that is nothing but this team's
+ * (decision 233). A refused or mistyped form writes nothing; `{ done: true }` is what lets the form
+ * tell the coach to pass the password on, since there is no page to redirect to.
  */
 export async function resetMemberPassword(
-  _prev: FormState,
+  _prev: ResetMemberPasswordState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<ResetMemberPasswordState> {
   const actor = await requireActor();
 
-  const parsed = memberTargetSchema
-    .extend({ password: passwordSchema })
-    .safeParse({
-      teamId: formData.get("teamId"),
-      memberId: formData.get("memberId"),
-      password: formData.get("password"),
-    });
+  const parsed = resetMemberPasswordSchema.safeParse({
+    teamId: formData.get("teamId"),
+    memberId: formData.get("memberId"),
+    password: formData.get("password"),
+    confirmation: formData.get("confirmation"),
+  });
   if (!parsed.success) return toFormState(parsed.error);
 
   assertCan(actor, "member:resetPassword", {
@@ -377,38 +383,20 @@ export async function resetMemberPassword(
     targetMemberId: parsed.data.memberId,
   });
 
-  const member = await db.query.teamMembers.findFirst({
-    where: and(eq(teamMembers.id, parsed.data.memberId), eq(teamMembers.teamId, parsed.data.teamId)),
-    columns: { userId: true, leftAt: true },
-    with: { user: { columns: { isSuperAdmin: true } } },
-  });
-  if (!member) return { error: "Ce joueur n’existe pas dans cette équipe." };
+  const target = await getPasswordResetTarget(parsed.data.teamId, parsed.data.memberId);
+  if (!target) return { error: "Ce joueur n’existe pas dans cette équipe." };
 
   // The password is the account's, not the team's: a coach may only set it for an account that is
   // nothing but a member of his team (decision 233).
-  const [{ count: otherActiveTeams }] = await db
-    .select({ count: raw<number>`count(*)::int` })
-    .from(teamMembers)
-    .where(
-      and(
-        eq(teamMembers.userId, member.userId),
-        isNull(teamMembers.leftAt),
-        raw`${teamMembers.teamId} <> ${parsed.data.teamId}`,
-      ),
-    );
-  const refusal = coachPasswordResetRefusalFr(actor.isSuperAdmin, {
-    isSuperAdmin: member.user.isSuperAdmin,
-    hasLeft: member.leftAt !== null,
-    otherActiveTeams,
-  });
+  const refusal = coachPasswordResetRefusalFr(actor.isSuperAdmin, target);
   if (refusal) return { error: refusal };
 
   const passwordHash = await hashPassword(parsed.data.password);
 
   await db.transaction(async (tx) => {
-    await tx.update(users).set({ passwordHash }).where(eq(users.id, member.userId));
-    await tx.delete(sessions).where(eq(sessions.userId, member.userId));
+    await tx.update(users).set({ passwordHash }).where(eq(users.id, target.userId));
+    await tx.delete(sessions).where(eq(sessions.userId, target.userId));
   });
 
-  return undefined;
+  return { done: true };
 }

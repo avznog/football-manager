@@ -51,6 +51,12 @@ export type Action =
   | "competition:manage"
   | "member:update"
   | "member:remove"
+  /**
+   * Set a teammate's password (decision 247). A coach's, on **another** member of his team only:
+   * never on himself, and never without naming the target — the account he would be rewriting is his
+   * own, and that is not a recovery. Whose account is « only this team's » (decision 233) is a fact
+   * about the target that `can()` cannot see; `coachPasswordResetRefusalFr` answers it in the action.
+   */
   | "member:resetPassword"
   // Calendar
   | "match:create"
@@ -146,7 +152,7 @@ const COACH_ACTIONS = new Set<Action>([
   "competition:manage",
   "member:update",
   "member:remove",
-  "member:resetPassword",
+  // Not `member:resetPassword`: a coach action, but never on himself — answered in `can()` itself.
   "match:create",
   "match:update",
   "match:delete",
@@ -183,6 +189,13 @@ export function can(actor: Actor, action: Action, context: Context): boolean {
   const isCoach = membership.role === "coach";
 
   if (action === "team:read") return true;
+
+  // A coach action with a self-exclusion, so it is answered here rather than by COACH_ACTIONS: an
+  // omitted target means « himself », as for the self-scoped actions, and is refused (decision 247).
+  if (action === "member:resetPassword") {
+    const target = context.targetMemberId;
+    return isCoach && target !== undefined && target !== membership.membershipId;
+  }
 
   if (isCoach && COACH_ACTIONS.has(action)) {
     return true;

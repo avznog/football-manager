@@ -15,6 +15,7 @@ import type { TeamRole } from "@/db/schema";
 import type { PositionPreference } from "@/lib/pitch/preferences";
 import { type PreferredPosition, sortPreferredPositions } from "@/lib/player/positions";
 import { wishIsInTeamShape } from "@/lib/player/wish-in-shape";
+import type { PasswordResetTarget } from "./password-reset";
 
 export type SquadMember = {
   membershipId: string;
@@ -134,6 +135,42 @@ export async function getActiveCoachIds(teamId: string): Promise<string[]> {
     );
 
   return rows.map((row) => row.id);
+}
+
+/**
+ * What `coachPasswordResetRefusalFr` needs to know about a member (decision 233): whose account it
+ * is, whether it is the super admin's, whether he left, and in how many **other** teams it is active.
+ * `null` when the membership is not this team's. Asked by `resetMemberPassword` and by the player
+ * page, which shows the form only when the action would accept it (decision 247).
+ */
+export async function getPasswordResetTarget(
+  teamId: string,
+  memberId: string,
+): Promise<(PasswordResetTarget & { userId: string }) | null> {
+  const member = await db.query.teamMembers.findFirst({
+    where: and(eq(teamMembers.id, memberId), eq(teamMembers.teamId, teamId)),
+    columns: { userId: true, leftAt: true },
+    with: { user: { columns: { isSuperAdmin: true } } },
+  });
+  if (!member) return null;
+
+  const [{ count: otherActiveTeams }] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(teamMembers)
+    .where(
+      and(
+        eq(teamMembers.userId, member.userId),
+        isNull(teamMembers.leftAt),
+        sql`${teamMembers.teamId} <> ${teamId}`,
+      ),
+    );
+
+  return {
+    userId: member.userId,
+    isSuperAdmin: member.user.isSuperAdmin,
+    hasLeft: member.leftAt !== null,
+    otherActiveTeams,
+  };
 }
 
 export type ActiveInvite = {
