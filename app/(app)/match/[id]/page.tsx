@@ -148,7 +148,7 @@ export default async function MatchPage({ params, searchParams }: PageProps<"/ma
           canSubmit: can(actor, "rating:submit", { teamId: team.id }),
           canSeeNotes: can(actor, "rating:readNotes", { teamId: team.id }),
           canPublish: can(actor, "rating:publish", { teamId: team.id }),
-          // Decision 248: the notes' comments, read with the notes — so by the coach alone.
+          // Decision 249: the comments go to every reader of the results, with their author, never their score.
           withComments: team.ratingCommentsEnabled,
         }),
       ])

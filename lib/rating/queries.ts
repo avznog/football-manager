@@ -34,6 +34,7 @@ import "server-only";
  * favour of it.
  */
 
+import { type RatingComment, commentsOf } from "./comments";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
@@ -397,11 +398,6 @@ export type RatingReceived = {
   raterMemberId: string;
   raterName: string;
   score: number;
-  /**
-   * What the rater wrote with it (decision 248), or null. Only ever filled for the coach, who is the
-   * only reader of `received`, and only while the team has comments on.
-   */
-  comment: string | null;
   /** The viewer wrote this one. The coach plays too, so his own notes are in the list. */
   isViewer: boolean;
 };
@@ -432,6 +428,8 @@ export type RatedPlayer = {
   /** Every note received, best first — **coach only** (decision 137). Empty for anybody else. */
   received: RatingReceived[];
 };
+
+export type { RatingComment } from "./comments";
 
 export type ManOfTheMatchView = {
   /** More than one name when the averages tie. */
@@ -470,6 +468,12 @@ export type RatingResultsView =
       manOfTheMatch: ManOfTheMatchView | null;
       /** Notes written for this match — **coach only**, else 0. */
       ratingCount: number;
+      /**
+       * The comments, with who wrote them and about whom, never with their score (decision 249): for
+       * every reader of these results, so the team once the means are out. Null while the team has
+       * comments off.
+       */
+      comments: RatingComment[] | null;
     })
   | (RatingResultsCommon & {
       readable: false;
@@ -506,8 +510,8 @@ export async function getRatingResults(input: {
   /** `can(actor, "rating:publish", …)` — the coach, who shows the means and may hide them again. */
   canPublish: boolean;
   /**
-   * The team's `ratingCommentsEnabled` (decision 248). The comments are selected only when this and
-   * `canSeeNotes` both hold: they belong to the notes, and the notes are the coach's.
+   * The team's `ratingCommentsEnabled` (decision 248). With it on, the comments go to every reader of
+   * the results, with their author and without their score (decision 249).
    */
   withComments?: boolean;
   nowMs?: number;
@@ -565,9 +569,10 @@ export async function getRatingResults(input: {
     return { ...common, readable: false, published: false };
   }
 
-  // A comment belongs to its note, so it is fetched for the one reader of the notes, and only while
-  // the team has them on. Everybody else's rows carry a literal null from Postgres.
-  const withComments = input.canSeeNotes && input.withComments === true;
+  // The comments are read by the whole team once the means are out (decision 249), so they are fetched
+  // for any reader who got past the early return — and only while the team has them on. With it off,
+  // every row carries a literal null from Postgres.
+  const withComments = input.withComments === true;
   const stored = await db
     .select({
       raterMemberId: ratings.raterMemberId,
@@ -592,7 +597,6 @@ export async function getRatingResults(input: {
         raterMemberId: row.raterMemberId,
         raterName: nameOf(row.raterMemberId),
         score: row.score,
-        comment: row.comment,
         isViewer: row.raterMemberId === input.membershipId,
       });
       receivedByMember.set(row.ratedMemberId, list);
@@ -623,8 +627,10 @@ export async function getRatingResults(input: {
     players,
     manOfTheMatch: toManOfTheMatchView(manOfTheMatch(aggregate), nameOf, byMembership),
     ratingCount: input.canSeeNotes ? aggregate.ratingCount : 0,
+    comments: withComments ? commentsOf(rows, players.map((player) => player.memberId), nameOf) : null,
   };
 }
+
 
 function toManOfTheMatchView(
   motm: ManOfTheMatch | null,

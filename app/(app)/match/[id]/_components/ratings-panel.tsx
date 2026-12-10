@@ -40,7 +40,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { pluralize } from "@/lib/calendar/labels";
 import { MIN_NOTES_FOR_MEAN } from "@/lib/rating/aggregate";
 import { noteAuthorFr, ratingCountNoteFr, ratingScoreFr } from "@/lib/rating/labels";
-import type { RatedPlayer, RatingResultsView } from "@/lib/rating/queries";
+import type { RatedPlayer, RatingComment, RatingResultsView } from "@/lib/rating/queries";
 import { RatingsVisibilityForm } from "./ratings-visibility-form";
 
 export function RatingsPanel({
@@ -147,6 +147,7 @@ export function RatingsPanel({
               unpublished and empty is the state he reads before deciding — and he gets here now
               rather than to the « pas encore sorties » card above (decision 190). */}
           {visibilitySwitch}
+          <RatingComments comments={results.comments} inset={false} />
         </div>
       </Card>
     );
@@ -167,6 +168,8 @@ export function RatingsPanel({
           </li>
         ))}
       </ul>
+
+      <RatingComments comments={results.comments} />
 
       {/* The switch. Below the figures rather than above them, because the card is here to be read and
           this is an action on it — and `flush` means the padding is ours. */}
@@ -314,24 +317,40 @@ function PlayerRow({ player }: { player: RatedPlayer }) {
         </ul>
       ) : null}
 
-      {/* The words that came with those notes (decision 248), under the chips rather than inside them
-          so a long one does not stretch a chip across the row. `comment` is null for every reader but
-          the coach, and for him too while the team has comments off. */}
-      {player.received.some((note) => note.comment !== null) ? (
-        <ul className="mt-2 space-y-1">
-          {player.received
-            .filter((note) => note.comment !== null)
-            .map((note) => (
-              <li
-                key={note.raterMemberId}
-                className="text-sm break-words whitespace-pre-line text-ink-muted"
-              >
-                <span className="font-medium text-ink">{noteAuthorFr(note)}</span> : «{" "}
-                {note.comment} »
-              </li>
-            ))}
-        </ul>
-      ) : null}
     </>
+  );
+}
+
+/**
+ * « Les commentaires » (decision 249): every comment of the match, with who wrote it and about whom,
+ * for everybody who reads these results — the team once the means are out. Never with its score: the
+ * note itself stays the coach's (decision 137). Nothing at all while the team has comments off.
+ */
+function RatingComments({ comments, inset = true }: { comments: RatingComment[] | null; inset?: boolean }) {
+  if (comments === null || comments.length === 0) return null;
+  const groups: { aboutMemberId: string; aboutName: string; items: RatingComment[] }[] = [];
+  for (const comment of comments) {
+    const last = groups[groups.length - 1];
+    if (last && last.aboutMemberId === comment.aboutMemberId) last.items.push(comment);
+    else groups.push({ aboutMemberId: comment.aboutMemberId, aboutName: comment.aboutName, items: [comment] });
+  }
+  return (
+    <section aria-label="Les commentaires" className={inset ? "border-t border-border/60 px-4 py-3" : "border-t border-border/60 pt-3"}>
+      <h3 className="text-sm font-semibold text-ink">Les commentaires</h3>
+      <ul className="mt-2 space-y-3">
+        {groups.map((group) => (
+          <li key={group.aboutMemberId}>
+            <p className="text-xs font-semibold text-ink-muted uppercase">Sur {group.aboutName}</p>
+            <ul className="mt-1 space-y-1">
+              {group.items.map((comment, index) => (
+                <li key={index} className="text-sm break-words whitespace-pre-line text-ink-muted">
+                  <span className="font-medium text-ink">{comment.byName}</span> : « {comment.text} »
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

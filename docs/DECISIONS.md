@@ -10020,3 +10020,32 @@ about himself**, any more than he reads the note; what he reads is still one mea
 be a new decision about the notes, not about comments, and the setting's own sentence says so: « Comme
 les notes, seul le coach les lit, et celui qui les a écrits. » No `can()` action was added:
 `rating:submit` writes a comment and `rating:readNotes` reads one.
+
+## 249 — Once the means are out, the whole team reads the comments and who wrote them, never the note
+
+**2026-12-10** · accepted · **supersedes decision 248's « who reads a comment »**; the switch, the cap and
+the finality of 248 stand
+
+The owner, the same day as 248: « Quand on révèle les notes, il faut avoir (si activé) une section avec
+les commentaires. Tout joueur peut voir les commentaires et qui les a faits. »
+
+**What is read, by whom.** With « Commentaires sur les notes » on, the « Les notes » card of a match gains
+« Les commentaires »: every comment of that match, grouped by the player it is about (in the card's own
+order), each signed with its author's name. It is read by **every reader of the results** — the team as
+soon as the means are out, the coach before that as decision 190 already lets him read the figures. The
+rated player reads what was written about him, with the names.
+
+**What is still not read.** The **score** of a note. A comment travels without it
+(`lib/rating/comments.ts`, `RatingComment` has no score field, and a test says so), so decision 137
+stands for the notes themselves: a player reads one mean, and the coach alone reads the notes one by one.
+The coach's per-note chips lose the comment list 248 put under them — the section says it once, for
+everybody.
+
+**Before the means are out** nothing changes for the team: the results query returns before it selects
+anything (decision 190), comments included.
+
+**The writer is told.** The notation screen says, with the switch on, « Tes commentaires, eux, seront lus
+par toute l'équipe avec ton nom quand les moyennes sortiront, sans ta note. », and the setting's help
+line now reads « Quand les moyennes sortent, toute l'équipe lit les commentaires et qui les a écrits,
+jamais la note. » A comment is final (248), so the sentence is there before it is written, not after.
+

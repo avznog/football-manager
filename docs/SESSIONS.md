@@ -8144,3 +8144,7 @@ an optional field under each slider and shows a sent note's comment; the coach's
 page shows them under the chips. Nobody else ever reads one — the notes themselves are the coach's (137, 190).
 Vitest for the cap, the switch both ways in the action, and the settings form. E2E not changed: the fixture
 team keeps the default, so every screen it walks is unchanged.
+
+Then, at the owner's request (decision 249): « Les commentaires » under the notes of a match, for every reader of
+the results, each signed, never with its score (`lib/rating/comments.ts` + test); the notation and settings
+sentences say so before a comment is written.

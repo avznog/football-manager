@@ -104,8 +104,8 @@ export function TeamSettings({
           <span className="space-y-0.5">
             <span className="block font-medium">Commentaires sur les notes</span>
             <span className="block text-ink-muted">
-              Chaque joueur peut ajouter quelques mots à chaque note qu’il donne. Comme les notes, seul
-              le coach les lit, et celui qui les a écrits.
+              Chaque joueur peut ajouter quelques mots à chaque note qu’il donne. Quand les moyennes
+              sortent, toute l’équipe lit les commentaires et qui les a écrits, jamais la note.
             </span>
           </span>
         </label>
