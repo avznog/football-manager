@@ -38,6 +38,13 @@
  * the hole a settled mean would otherwise have: if a note could be edited, a player could wait for
  * the mean to come out and then adjust his own contribution to it. The UI says so plainly (« une note
  * est définitive ») rather than letting somebody discover it by trying.
+ *
+ * ## A comment rides with its note
+ *
+ * When the team has « Commentaires sur les notes » on (decision 248), each note may carry a few
+ * words, written in the same insert and just as final. The switch is read from the team's row, never
+ * from the form: with it off a `comment:` field is dropped before validation, so a stale tab still
+ * sends its notes and a crafted one cannot store words the coach has switched off.
  */
 
 import { and, eq } from "drizzle-orm";
@@ -51,7 +58,7 @@ import { requireActor } from "@/lib/auth/dal";
 import { toFormState } from "@/lib/auth/validation";
 import { getMatch, type MatchRow } from "@/lib/match/queries";
 import { mayRateMatch, ratingProgress, ratingTargetsFor } from "./progress";
-import { getMatchSheet, playedEntriesOf } from "./queries";
+import { getMatchSheet, getRatingCommentsEnabled, playedEntriesOf } from "./queries";
 import { readRatingEntries, submitRatingsSchema } from "./validation";
 
 export type SubmitRatingsState =
@@ -64,6 +71,8 @@ export type SubmitRatingsState =
       /** Notes already on file, left untouched. */
       unchanged?: number;
     };
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function revalidateRatings(matchId: string): void {
   revalidatePath(`/match/${matchId}`);
@@ -79,10 +88,18 @@ export async function submitRatings(
 ): Promise<SubmitRatingsState> {
   const actor = await requireActor();
 
+  // The comments switch is the team's, so it needs a team id before anything is parsed. A malformed
+  // one reads as « off » here and is refused by the schema just below.
+  const rawTeamId = formData.get("teamId");
+  const comments =
+    typeof rawTeamId === "string" && UUID_PATTERN.test(rawTeamId)
+      ? await getRatingCommentsEnabled(rawTeamId)
+      : false;
+
   const parsed = submitRatingsSchema.safeParse({
-    teamId: formData.get("teamId"),
+    teamId: rawTeamId,
     matchId: formData.get("matchId"),
-    entries: readRatingEntries(formData.entries()),
+    entries: readRatingEntries(formData.entries(), { comments }),
   });
   // `toFormState` keys its messages by Zod path — here that is `entries.3.score`, which no field in
   // the form is called, so the screen would have nothing to render and the player would see silence.
@@ -143,6 +160,7 @@ export async function submitRatings(
         raterMemberId: membership.membershipId,
         ratedMemberId: entry.ratedMemberId,
         score: entry.score,
+        comment: entry.comment ?? null,
       })),
     )
     // A note is final: a second submit for the same player changes nothing (see the header).

@@ -8134,3 +8134,17 @@ shared by `resetMemberPassword` and the player page; the action takes a confirma
 `{ done: true }`; `ResetPasswordCard` on `/joueur/[id]`. Tests: `can.test.ts`, new `lib/team/actions.test.ts`
 (mocked DB, real argon2), new `e2e/password-reset.spec.ts` — not run in this session (the local database was
 the owner's dev copy), nor the 390 px light/dark look.
+## 2026-12-10 — Comments on notes (decision 248)
+
+Migration `0020_slow_bloodaxe.sql`: `ratings.comment` (≤ 280, checked) and `teams.rating_comments_enabled`
+(default false). The switch is a checkbox in « Réglages de l'équipe » (`updateTeam`, `team:update`, a hidden
+marker so an older tab leaves it alone). `submitRatings` reads the switch from the team's row: off, a
+`comment:` field is dropped and the notes still go in; on, it is trimmed and capped. The notation screen gets
+an optional field under each slider and shows a sent note's comment; the coach's per-note list on the match
+page shows them under the chips. Nobody else ever reads one — the notes themselves are the coach's (137, 190).
+Vitest for the cap, the switch both ways in the action, and the settings form. E2E not changed: the fixture
+team keeps the default, so every screen it walks is unchanged.
+
+Then, at the owner's request (decision 249): « Les commentaires » under the notes of a match, for every reader of
+the results, each signed, never with its score (`lib/rating/comments.ts` + test); the notation and settings
+sentences say so before a comment is written.

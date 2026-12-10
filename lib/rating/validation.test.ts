@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { ratingScoreSchema, readRatingEntries, submitRatingsSchema } from "./validation";
+import {
+  RATING_COMMENT_MAX,
+  ratingCommentSchema,
+  ratingScoreSchema,
+  readRatingEntries,
+  submitRatingsSchema,
+} from "./validation";
 
 const HUGO = "11111111-1111-4111-8111-111111111111";
 const KARIM = "22222222-2222-4222-8222-222222222222";
@@ -69,11 +75,36 @@ describe("readRatingEntries", () => {
     expect(entries[0]?.ratedMemberId).toBe(HUGO);
   });
 
-  it("ignores the comment field the form no longer has", () => {
-    // The column is dropped and the `Textarea` is gone. A stale client posting one gets it dropped
-    // here rather than having its whole submission rejected.
+  it("ignores a comment while the team has comments off", () => {
+    // Decision 248: off is the default, and a tab opened before the coach switched them off still
+    // sends its notes — it loses the words, not the submission.
     const entries = readRatingEntries(
       formData({ [`score:${HUGO}`]: "8", [`comment:${HUGO}`]: "arrêt décisif" }).entries(),
+    );
+    expect(entries).toEqual([{ ratedMemberId: HUGO, score: "8" }]);
+  });
+
+  it("reads a comment beside its score while the team has comments on", () => {
+    const entries = readRatingEntries(
+      formData({
+        [`score:${HUGO}`]: "8",
+        [`comment:${HUGO}`]: "arrêt décisif",
+        [`score:${KARIM}`]: "6",
+        [`comment:${KARIM}`]: "   ",
+      }).entries(),
+      { comments: true },
+    );
+    // A blank field is no comment, and is not even handed to the schema.
+    expect(entries).toEqual([
+      { ratedMemberId: HUGO, score: "8", comment: "arrêt décisif" },
+      { ratedMemberId: KARIM, score: "6" },
+    ]);
+  });
+
+  it("drops a comment that has no note to belong to", () => {
+    const entries = readRatingEntries(
+      formData({ [`score:${HUGO}`]: "8", [`comment:${KARIM}`]: "bien joué" }).entries(),
+      { comments: true },
     );
     expect(entries).toEqual([{ ratedMemberId: HUGO, score: "8" }]);
   });
@@ -90,7 +121,43 @@ describe("readRatingEntries", () => {
   });
 });
 
+describe("ratingCommentSchema", () => {
+  it("trims a comment, and reads a blank one as none", () => {
+    expect(ratingCommentSchema.parse("  bon match  ")).toBe("bon match");
+    expect(ratingCommentSchema.parse("   ")).toBeUndefined();
+  });
+
+  it(`accepts ${RATING_COMMENT_MAX} characters and refuses one more, in French`, () => {
+    expect(ratingCommentSchema.safeParse("a".repeat(RATING_COMMENT_MAX)).success).toBe(true);
+    // Trailing spaces do not count against him: they are trimmed first.
+    expect(ratingCommentSchema.safeParse(`${"a".repeat(RATING_COMMENT_MAX)}  `).success).toBe(true);
+
+    const result = ratingCommentSchema.safeParse("a".repeat(RATING_COMMENT_MAX + 1));
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toBe("Un commentaire fait au plus 280 caractères.");
+    }
+  });
+});
+
 describe("submitRatingsSchema", () => {
+  it("carries an optional comment through", () => {
+    const parsed = submitRatingsSchema.safeParse({
+      teamId: TEAM,
+      matchId: MATCH,
+      entries: [
+        { ratedMemberId: HUGO, score: "8", comment: " partout sur le terrain " },
+        { ratedMemberId: KARIM, score: "6" },
+      ],
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.entries[0]?.comment).toBe("partout sur le terrain");
+      expect(parsed.data.entries[1]?.comment).toBeUndefined();
+    }
+  });
+
+
   it("accepts a well-formed submission", () => {
     const parsed = submitRatingsSchema.safeParse({
       teamId: TEAM,
@@ -139,6 +206,7 @@ describe("submitRatingsSchema", () => {
         { ratedMemberId: "hugo", score: "8" },
         { ratedMemberId: HUGO, score: "42" },
         { ratedMemberId: KARIM, score: "7.2" },
+        { ratedMemberId: KARIM, score: "7", comment: "a".repeat(RATING_COMMENT_MAX + 1) },
       ],
     });
 
@@ -154,6 +222,7 @@ describe("submitRatingsSchema", () => {
       "Une note va par demi-points : 7 ou 7,5, pas 7,2.",
       "Mets au moins une note avant d’enregistrer.",
       "Trop de notes dans ce formulaire.",
+      "Un commentaire fait au plus 280 caractères.",
     ];
     expect([...new Set(messages)].filter((message) => !authored.includes(message))).toEqual([]);
   });

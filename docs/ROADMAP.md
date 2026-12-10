@@ -2929,3 +2929,9 @@ tracked here. The unchecked lines above stay as history; this section is the sta
 
 - [x] « Réinitialiser le mot de passe » on a teammate's profile, coach only, never on himself, never for the
       super admin or an account shared with another team (decision 247; `e2e/password-reset.spec.ts`).
+## Comments on notes — 2026-12-10
+
+- [x] « Commentaires sur les notes » in « Réglages de l'équipe », off by default; a comment of up to 280
+      characters per note, read by its author and the coach only (decision 248, migration 0020).
+- [x] Once the means are out, the whole team reads the comments and who wrote them, never the score
+      (decision 249).

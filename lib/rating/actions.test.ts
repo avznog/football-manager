@@ -22,6 +22,8 @@ const RAYAN = "00000000-0000-4000-8000-0000000000a4";
 const state = vi.hoisted(() => ({
   actor: null as unknown as Actor,
   inserted: [] as unknown[],
+  /** The team's « Commentaires sur les notes », as `getRatingCommentsEnabled` reads it. */
+  commentsEnabled: false,
 }));
 
 vi.mock("server-only", () => ({}));
@@ -41,6 +43,7 @@ vi.mock("./queries", () => ({
     { teamMemberId: HUGO, minutes: 60 },
     { teamMemberId: KARIM, minutes: 60 },
   ],
+  getRatingCommentsEnabled: async () => state.commentsEnabled,
   getMatchSheet: async () => [
     { teamMemberId: HUGO, role: "starter" },
     { teamMemberId: KARIM, role: "starter" },
@@ -75,16 +78,18 @@ function actorFor(membershipId: string): Actor {
   };
 }
 
-function form(entries: Record<string, string>): FormData {
+function form(entries: Record<string, string>, comments: Record<string, string> = {}): FormData {
   const data = new FormData();
   data.set("teamId", TEAM);
   data.set("matchId", MATCH);
   for (const [id, score] of Object.entries(entries)) data.set(`score:${id}`, score);
+  for (const [id, comment] of Object.entries(comments)) data.set(`comment:${id}`, comment);
   return data;
 }
 
 beforeEach(() => {
   state.inserted = [];
+  state.commentsEnabled = false;
 });
 
 describe("submitRatings and the match sheet", () => {
@@ -116,7 +121,7 @@ describe("submitRatings and the match sheet", () => {
 
     expect(result?.error).toBeUndefined();
     expect(state.inserted).toEqual([
-      { matchId: MATCH, raterMemberId: PIERRE, ratedMemberId: HUGO, score: 8 },
+      { matchId: MATCH, raterMemberId: PIERRE, ratedMemberId: HUGO, score: 8, comment: null },
     ]);
   });
 
@@ -126,7 +131,49 @@ describe("submitRatings and the match sheet", () => {
 
     expect(result?.error).toBeUndefined();
     expect(state.inserted).toEqual([
-      { matchId: MATCH, raterMemberId: HUGO, ratedMemberId: KARIM, score: 6 },
+      { matchId: MATCH, raterMemberId: HUGO, ratedMemberId: KARIM, score: 6, comment: null },
     ]);
+  });
+});
+
+describe("submitRatings and the comments switch (decision 248)", () => {
+  it("stores a comment with its note while the team has comments on", async () => {
+    state.actor = actorFor(PIERRE);
+    state.commentsEnabled = true;
+    const result = await submitRatings(
+      undefined,
+      form({ [HUGO]: "8", [KARIM]: "6" }, { [HUGO]: "  deux arrêts décisifs " }),
+    );
+
+    expect(result?.error).toBeUndefined();
+    expect(state.inserted).toEqual([
+      {
+        matchId: MATCH,
+        raterMemberId: PIERRE,
+        ratedMemberId: HUGO,
+        score: 8,
+        comment: "deux arrêts décisifs",
+      },
+      { matchId: MATCH, raterMemberId: PIERRE, ratedMemberId: KARIM, score: 6, comment: null },
+    ]);
+  });
+
+  it("drops a comment while the team has comments off, and keeps the notes", async () => {
+    state.actor = actorFor(PIERRE);
+    const result = await submitRatings(undefined, form({ [HUGO]: "8" }, { [HUGO]: "bien joué" }));
+
+    expect(result?.error).toBeUndefined();
+    expect(state.inserted).toEqual([
+      { matchId: MATCH, raterMemberId: PIERRE, ratedMemberId: HUGO, score: 8, comment: null },
+    ]);
+  });
+
+  it("refuses a comment that is too long, and writes nothing", async () => {
+    state.actor = actorFor(PIERRE);
+    state.commentsEnabled = true;
+    const result = await submitRatings(undefined, form({ [HUGO]: "8" }, { [HUGO]: "a".repeat(281) }));
+
+    expect(result?.error).toBe("Un commentaire fait au plus 280 caractères.");
+    expect(state.inserted).toEqual([]);
   });
 });

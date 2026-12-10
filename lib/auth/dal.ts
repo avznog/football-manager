@@ -113,6 +113,8 @@ export type ActiveTeam = {
   crestUrl: string | null;
   primaryColor: string;
   secondaryColor: string;
+  /** A note may carry a comment (decision 248). The coach's switch, off by default. */
+  ratingCommentsEnabled: boolean;
   /** The actor's membership of this team. Null only for a super admin who is not a member. */
   membershipId: string | null;
   role: "coach" | "player" | null;
@@ -155,6 +157,7 @@ export const getActiveTeam = cache(async (): Promise<ActiveTeam | null> => {
       crestUrl: team.crestUrl,
       primaryColor: team.primaryColor,
       secondaryColor: team.secondaryColor,
+      ratingCommentsEnabled: team.ratingCommentsEnabled,
       membershipId: null,
       role: null,
       isPlayer: false,
@@ -174,6 +177,7 @@ export const getActiveTeam = cache(async (): Promise<ActiveTeam | null> => {
     crestUrl: team.crestUrl,
     primaryColor: team.primaryColor,
     secondaryColor: team.secondaryColor,
+    ratingCommentsEnabled: team.ratingCommentsEnabled,
     membershipId: membership.membershipId,
     role: membership.role,
     isPlayer: membership.isPlayer,

@@ -96,6 +96,7 @@ export default async function NotationPage({ params }: PageProps<"/match/[id]/no
     teamId: team.id,
     matchId: id,
     membershipId: team.membershipId,
+    withComments: team.ratingCommentsEnabled,
   });
   if (!view) notFound();
 
@@ -215,6 +216,9 @@ export default async function NotationPage({ params }: PageProps<"/match/[id]/no
             Une note de 0 à 10 par demi-points, pour chaque joueur qui était sur le terrain. L’équipe
             lira une moyenne par joueur, jamais ta note à toi — seul le coach voit les notes une par
             une.
+            {team.ratingCommentsEnabled
+              ? " Tes commentaires, eux, seront lus par toute l’équipe avec ton nom quand les moyennes sortiront, sans ta note."
+              : null}
           </p>
           {/* Why he is being asked although he did not play, when that is the case. Everybody notes
               now (decision 139), and a supporter who was told the opposite last week is owed the
@@ -226,7 +230,12 @@ export default async function NotationPage({ params }: PageProps<"/match/[id]/no
           <p className="text-sm font-medium text-ink md:max-w-prose">
             {ratingInvitationFr(meansVisible)}
           </p>
-          <RatingSheet teamId={team.id} matchId={match.id} targets={targets} />
+          <RatingSheet
+            teamId={team.id}
+            matchId={match.id}
+            targets={targets}
+            withComments={team.ratingCommentsEnabled}
+          />
         </>
       )}
     </PageContainer>

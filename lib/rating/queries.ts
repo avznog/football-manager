@@ -34,7 +34,8 @@ import "server-only";
  * favour of it.
  */
 
-import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
+import { type RatingComment, commentsOf } from "./comments";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import {
@@ -46,6 +47,7 @@ import {
   matchSquad,
   ratings,
   teamMembers,
+  teams,
   users,
 } from "@/db/schema";
 import type { SquadRole } from "@/db/schema";
@@ -165,9 +167,22 @@ async function getMyRatings(matchId: string, raterMemberId: string) {
     .select({
       ratedMemberId: ratings.ratedMemberId,
       score: ratings.score,
+      comment: ratings.comment,
     })
     .from(ratings)
     .where(and(eq(ratings.matchId, matchId), eq(ratings.raterMemberId, raterMemberId)));
+}
+
+/**
+ * The team's « Commentaires sur les notes » switch (decision 248), read from its row. The action asks
+ * this rather than trusting a field of the form, so a crafted post cannot turn comments on.
+ */
+export async function getRatingCommentsEnabled(teamId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ enabled: teams.ratingCommentsEnabled })
+    .from(teams)
+    .where(eq(teams.id, teamId));
+  return row?.enabled ?? false;
 }
 
 /**
@@ -229,6 +244,11 @@ export type RatingTarget = {
   minutes: number;
   /** What this rater already put, if anything. A note, once given, is final. */
   myScore: number | null;
+  /**
+   * The comment he wrote with it (decision 248). Null when he wrote none — and whenever the team has
+   * comments off, even if one is stored: a switched-off comment is not shown, to him either.
+   */
+  myComment: string | null;
 };
 
 export type NotationView = {
@@ -281,6 +301,8 @@ export async function getNotationView(input: {
   teamId: string;
   matchId: string;
   membershipId: string | null;
+  /** The team's `ratingCommentsEnabled` (decision 248). Off, no comment leaves this query. */
+  withComments: boolean;
   nowMs?: number;
 }): Promise<NotationView | null> {
   const match = await getMatch(input.teamId, input.matchId);
@@ -314,6 +336,9 @@ export async function getNotationView(input: {
    */
   const mine = eligible && input.membershipId ? await getMyRatings(match.id, input.membershipId) : [];
   const myScoreOf = new Map(mine.map((row) => [row.ratedMemberId, row.score]));
+  const myCommentOf = new Map(
+    input.withComments ? mine.map((row) => [row.ratedMemberId, row.comment]) : [],
+  );
 
   const byMembership = new Map(directory.map((member) => [member.membershipId, member]));
   const roleOf = new Map(sheet.map((entry) => [entry.teamMemberId, entry.role]));
@@ -328,6 +353,7 @@ export async function getNotationView(input: {
         squadRole: roleOf.get(membershipId) ?? null,
         minutes: minutesOf.get(membershipId) ?? 0,
         myScore: myScoreOf.get(membershipId) ?? null,
+        myComment: myCommentOf.get(membershipId) ?? null,
       };
     })
     .sort(compareTargets);
@@ -403,6 +429,8 @@ export type RatedPlayer = {
   received: RatingReceived[];
 };
 
+export type { RatingComment } from "./comments";
+
 export type ManOfTheMatchView = {
   /** More than one name when the averages tie. */
   members: { memberId: string; displayName: string; jerseyNumber: number | null }[];
@@ -440,6 +468,12 @@ export type RatingResultsView =
       manOfTheMatch: ManOfTheMatchView | null;
       /** Notes written for this match — **coach only**, else 0. */
       ratingCount: number;
+      /**
+       * The comments, with who wrote them and about whom, never with their score (decision 249): for
+       * every reader of these results, so the team once the means are out. Null while the team has
+       * comments off.
+       */
+      comments: RatingComment[] | null;
     })
   | (RatingResultsCommon & {
       readable: false;
@@ -475,6 +509,11 @@ export async function getRatingResults(input: {
   canSeeNotes: boolean;
   /** `can(actor, "rating:publish", …)` — the coach, who shows the means and may hide them again. */
   canPublish: boolean;
+  /**
+   * The team's `ratingCommentsEnabled` (decision 248). With it on, the comments go to every reader of
+   * the results, with their author and without their score (decision 249).
+   */
+  withComments?: boolean;
   nowMs?: number;
 }): Promise<RatingResultsView | null> {
   const match = await getMatch(input.teamId, input.matchId);
@@ -530,11 +569,16 @@ export async function getRatingResults(input: {
     return { ...common, readable: false, published: false };
   }
 
+  // The comments are read by the whole team once the means are out (decision 249), so they are fetched
+  // for any reader who got past the early return — and only while the team has them on. With it off,
+  // every row carries a literal null from Postgres.
+  const withComments = input.withComments === true;
   const stored = await db
     .select({
       raterMemberId: ratings.raterMemberId,
       ratedMemberId: ratings.ratedMemberId,
       score: ratings.score,
+      comment: withComments ? ratings.comment : sql<string | null>`null`,
     })
     .from(ratings)
     .where(eq(ratings.matchId, match.id));
@@ -583,8 +627,10 @@ export async function getRatingResults(input: {
     players,
     manOfTheMatch: toManOfTheMatchView(manOfTheMatch(aggregate), nameOf, byMembership),
     ratingCount: input.canSeeNotes ? aggregate.ratingCount : 0,
+    comments: withComments ? commentsOf(rows, players.map((player) => player.memberId), nameOf) : null,
   };
 }
+
 
 function toManOfTheMatchView(
   motm: ManOfTheMatch | null,

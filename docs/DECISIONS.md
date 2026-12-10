@@ -9985,3 +9985,67 @@ called it. Now the player page (`/joueur/[id]`) carries a « Mot de passe » car
 - **Success drops every session of the account** (as before) and the action now returns `{ done: true }`,
   so the card can say so and tell the coach the rest is his: « Transmets-lui le nouveau toi-même :
   l'application ne l'envoie à personne. »
+## 248 — A note may carry a comment, if the coach switches it on; only its author and the coach read it
+
+**2026-12-10** · accepted · **amends decision 137** on one point, the `comment` column it dropped ·
+migration `0020_slow_bloodaxe.sql`
+
+The owner: « Ajoute la possibilité d'ajouter des commentaires aux notes (par note). Il doit être possible
+de l'activer ou de la désactiver depuis les réglages de l'équipe. Par défaut, désactivé. »
+
+**The switch.** `teams.rating_comments_enabled`, not null, default false. A checkbox « Commentaires sur
+les notes » in « Réglages de l'équipe », coach only, saved by `updateTeam` behind `team:update` like the
+rest of that card. An unticked checkbox posts nothing, so a hidden `ratingCommentsField` says the form
+carried the switch; a form without it (an older tab) leaves the column alone.
+
+**The comment.** `ratings.comment`, nullable text, at most **280 characters** (`RATING_COMMENT_MAX`, the
+`ratings_comment_length` check, and the field's `maxLength` — the same cap as a game-mode `COMMENT`,
+decision 114). Optional: a blank field stores null. It is written in the same insert as the score and is
+**final with it** (decision 023): there is no edit path for one any more than for the other.
+
+**On and off.** `submitRatings` reads the switch from the team's row, never from the form. Off, a
+`comment:` field is **dropped, not refused** — a tab opened before the coach switched comments off still
+sends its notes and loses only the words. On, a comment over the cap refuses the submission with « Un
+commentaire fait au plus 280 caractères. », since the field cannot produce one and the request was
+mangled. Turning the switch off **deletes nothing**: stored comments stay, and are shown to nobody,
+their author included, until it is on again. The queries enforce that by not selecting them
+(`withComments`), the same way decision 137 keeps the notes out of a non-coach's payload.
+
+**Who reads a comment: exactly who reads the note.** Decisions 137 and 190 give an individual note two
+readers — **its author**, who sees what he sent as a locked figure on the notation screen, and **the
+coach** (`rating:readNotes`), who reads every note with its author on the match page. A comment is part
+of its note, so it goes to those two and to nobody else: under the sent figure on « Noter mes
+coéquipiers », and in a list under the coach's per-note chips. **The rated player never reads a comment
+about himself**, any more than he reads the note; what he reads is still one mean. Widening that would
+be a new decision about the notes, not about comments, and the setting's own sentence says so: « Comme
+les notes, seul le coach les lit, et celui qui les a écrits. » No `can()` action was added:
+`rating:submit` writes a comment and `rating:readNotes` reads one.
+
+## 249 — Once the means are out, the whole team reads the comments and who wrote them, never the note
+
+**2026-12-10** · accepted · **supersedes decision 248's « who reads a comment »**; the switch, the cap and
+the finality of 248 stand
+
+The owner, the same day as 248: « Quand on révèle les notes, il faut avoir (si activé) une section avec
+les commentaires. Tout joueur peut voir les commentaires et qui les a faits. »
+
+**What is read, by whom.** With « Commentaires sur les notes » on, the « Les notes » card of a match gains
+« Les commentaires »: every comment of that match, grouped by the player it is about (in the card's own
+order), each signed with its author's name. It is read by **every reader of the results** — the team as
+soon as the means are out, the coach before that as decision 190 already lets him read the figures. The
+rated player reads what was written about him, with the names.
+
+**What is still not read.** The **score** of a note. A comment travels without it
+(`lib/rating/comments.ts`, `RatingComment` has no score field, and a test says so), so decision 137
+stands for the notes themselves: a player reads one mean, and the coach alone reads the notes one by one.
+The coach's per-note chips lose the comment list 248 put under them — the section says it once, for
+everybody.
+
+**Before the means are out** nothing changes for the team: the results query returns before it selects
+anything (decision 190), comments included.
+
+**The writer is told.** The notation screen says, with the switch on, « Tes commentaires, eux, seront lus
+par toute l'équipe avec ton nom quand les moyennes sortiront, sans ta note. », and the setting's help
+line now reads « Quand les moyennes sortent, toute l'équipe lit les commentaires et qui les a écrits,
+jamais la note. » A comment is final (248), so the sentence is there before it is written, not after.
+
