@@ -4,6 +4,7 @@
 
 import { z } from "zod";
 
+import { passwordSchema } from "@/lib/auth/validation";
 import { CREST_DATA_URL_PATTERN, CREST_MAX_CHARS, CREST_KEEP, CREST_REMOVE } from "./crest";
 
 export const teamNameSchema = z
@@ -79,6 +80,18 @@ export const memberTargetSchema = z.object({
   teamId: z.uuid(),
   memberId: z.uuid(),
 });
+
+/**
+ * A teammate's new password, typed twice by his coach (decision 247). The same rule as the one he
+ * chose when he joined (`passwordSchema`), and a second field because nobody can log in to check it:
+ * a typo the coach does not see is a player locked out until the coach is asked again.
+ */
+export const resetMemberPasswordSchema = memberTargetSchema
+  .extend({ password: passwordSchema, confirmation: z.string() })
+  .refine((value) => value.password === value.confirmation, {
+    path: ["confirmation"],
+    message: "Les deux saisies ne correspondent pas.",
+  });
 
 export const updateMemberSchema = z.object({
   teamId: z.uuid(),

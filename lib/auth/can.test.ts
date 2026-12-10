@@ -237,6 +237,46 @@ describe("can — preferred positions are the coach's (decision 163)", () => {
   });
 });
 
+describe("can — a coach setting a teammate's password (decision 247)", () => {
+  const teammate = { teamId: TEAM, targetMemberId: "m-player" };
+
+  it("is the coach's, on another member of his team", () => {
+    expect(can(coach, "member:resetPassword", teammate)).toBe(true);
+    expect(can(playerCoach, "member:resetPassword", teammate)).toBe(true);
+  });
+
+  it("is refused to a player, his own account included", () => {
+    expect(can(player, "member:resetPassword", { teamId: TEAM, targetMemberId: "m-coach" })).toBe(
+      false,
+    );
+    expect(can(player, "member:resetPassword", { teamId: TEAM, targetMemberId: "m-player" })).toBe(
+      false,
+    );
+  });
+
+  it("is refused on himself, named or implied", () => {
+    expect(can(coach, "member:resetPassword", { teamId: TEAM, targetMemberId: "m-coach" })).toBe(
+      false,
+    );
+    expect(can(coach, "member:resetPassword", { teamId: TEAM })).toBe(false);
+  });
+
+  it("is refused on a member of another team", () => {
+    expect(
+      can(coach, "member:resetPassword", { teamId: OTHER_TEAM, targetMemberId: "m-elsewhere" }),
+    ).toBe(false);
+  });
+
+  it("stays the super admin's everywhere — the account-level refusals are the action's", () => {
+    // `can()` cannot see that the target is the super admin or plays in a second team: that is
+    // `coachPasswordResetRefusalFr` (decision 233), tested in `lib/team/password-reset.test.ts` and
+    // through the action in `lib/team/actions.test.ts`.
+    expect(
+      can(superAdmin, "member:resetPassword", { teamId: OTHER_TEAM, targetMemberId: "m-x" }),
+    ).toBe(true);
+  });
+});
+
 describe("can — player-coach", () => {
   it("gets both permission sets", () => {
     expect(can(playerCoach, "match:selectSquad", { teamId: TEAM })).toBe(true);

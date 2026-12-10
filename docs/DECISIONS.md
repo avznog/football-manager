@@ -9961,3 +9961,27 @@ demande-moi de valider ».**
 **Amended the same day**: the owner wants **only the last season's archive** (« we only need the archive
 of the last season, so 2025-2026 »). The importer and `fsgt-archives.yml` take the last archived season
 by default (≈ 300 pages, five minutes); `--season` and `--all` remain for anything else.
+
+## 247 — A coach resets a teammate's password from his profile
+
+**2026-12-10.** The owner: « le coach doit pouvoir réinitialiser le mot de passe d'un utilisateur de son
+équipe ». The action already existed (`resetMemberPassword`, M0, made safe by decision 233); no screen
+called it. Now the player page (`/joueur/[id]`) carries a « Mot de passe » card, closed behind
+« Réinitialiser le mot de passe ».
+
+- **`can()` refuses `member:resetPassword` on the coach himself**, and when no target is named (an omitted
+  target means « himself » everywhere else in `can()`). It is no longer in `COACH_ACTIONS` but answered on
+  its own, like `rating:submit`. A player is refused as before; a coach of another team is refused by the
+  team scope. Resetting his own password is not a recovery: it is a password change, which the app does
+  not offer yet — that is a separate request if the owner wants one.
+- **The account-level refusals stay decision 233's** (`coachPasswordResetRefusalFr`): the super admin's
+  account, one active in another team, one that left. The facts now come from one query,
+  `getPasswordResetTarget`, shared by the action and the page, so the page never shows a form the action
+  would refuse: the super admin's profile shows no card; a member of two teams gets the refusal sentence
+  in place of the form.
+- **The password is typed twice, in clear.** Same rule as at sign-up (`passwordSchema`, 8 characters).
+  Clear (`type="text"`, like `/admin/comptes`) because the coach has to read back what he dictates;
+  twice because nobody can log in to check it, and a typo locks the player out until he asks again.
+- **Success drops every session of the account** (as before) and the action now returns `{ done: true }`,
+  so the card can say so and tell the coach the rest is his: « Transmets-lui le nouveau toi-même :
+  l'application ne l'envoie à personne. »
