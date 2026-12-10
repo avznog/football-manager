@@ -134,6 +134,7 @@ export default async function TeamPage() {
             crestUrl={team.crestUrl}
             primaryColor={team.primaryColor}
             secondaryColor={team.secondaryColor}
+            ratingCommentsEnabled={team.ratingCommentsEnabled}
           />
         </div>
       ) : (

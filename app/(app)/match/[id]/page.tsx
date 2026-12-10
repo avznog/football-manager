@@ -148,6 +148,8 @@ export default async function MatchPage({ params, searchParams }: PageProps<"/ma
           canSubmit: can(actor, "rating:submit", { teamId: team.id }),
           canSeeNotes: can(actor, "rating:readNotes", { teamId: team.id }),
           canPublish: can(actor, "rating:publish", { teamId: team.id }),
+          // Decision 248: the notes' comments, read with the notes — so by the coach alone.
+          withComments: team.ratingCommentsEnabled,
         }),
       ])
     : [null, null];

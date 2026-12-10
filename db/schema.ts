@@ -153,6 +153,12 @@ export const teams = pgTable(
      */
     fsgtTeamId: integer(),
     fsgtGroupId: integer(),
+    /**
+     * Whether a note may carry a short comment (decision 248). The coach's switch in « Réglages de
+     * l'équipe », off by default. Turning it off hides the comments already written without deleting
+     * them, and the action stops storing new ones.
+     */
+    ratingCommentsEnabled: boolean().notNull().default(false),
   },
   (t) => [unique("teams_slug_unique").on(t.slug)],
 );
@@ -627,8 +633,11 @@ export const injuries = pgTable(
  * **match-day slider still steps by half a point** and `lib/rating/validation.ts` still refuses
  * anything else, but the *column* only asks for one decimal (`ratings_score_one_decimal`, decision
  * 144): a historical per-match mean imported from real notes lands on 7.3, and rounding it to the
- * half-point collapses a season's ranking into five-way ties. There is no `comment` column —
- * decision 137 dropped it with the free-text field it fed.
+ * half-point collapses a season's ranking into five-way ties.
+ *
+ * `comment` came back with decision 248, after decision 137 had dropped it: optional, at most
+ * `RATING_COMMENT_MAX` characters, written only while the team's `ratingCommentsEnabled` is on, and
+ * read by exactly the two people who read the note itself — its author and the coach.
  */
 export const ratings = pgTable(
   "ratings",
@@ -644,6 +653,8 @@ export const ratings = pgTable(
       .notNull()
       .references(() => teamMembers.id, { onDelete: "cascade" }),
     score: numeric({ precision: 3, scale: 1, mode: "number" }).notNull(),
+    /** The rater's few words on this note, or null (decision 248). Final, like the score. */
+    comment: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -652,6 +663,9 @@ export const ratings = pgTable(
     check("ratings_score_range", sql`${t.score} between 0 and 10`),
     check("ratings_score_one_decimal", sql`(${t.score} * 10) = floor(${t.score} * 10)`),
     check("ratings_no_self", sql`${t.raterMemberId} <> ${t.ratedMemberId}`),
+    // `RATING_COMMENT_MAX` in `lib/rating/validation.ts`. JavaScript counts UTF-16 units, Postgres
+    // code points, so a comment the form accepts always fits here.
+    check("ratings_comment_length", sql`char_length(${t.comment}) <= 280`),
   ],
 );
 

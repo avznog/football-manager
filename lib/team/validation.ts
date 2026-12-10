@@ -66,7 +66,25 @@ export const updateTeamSchema = z.object({
   primaryColor: hexColorSchema,
   secondaryColor: hexColorSchema,
   crest: crestFieldSchema,
+  /**
+   * « Commentaires sur les notes » (decision 248). `undefined` leaves the column alone — a form that
+   * did not carry the switch at all, see `ratingCommentsFromForm`.
+   */
+  ratingCommentsEnabled: z.boolean().optional(),
 });
+
+/**
+ * The switch as the settings form posts it. A checkbox posts `on` when ticked and nothing when not,
+ * so its absence means « off » only when the form says it carried one (`ratingCommentsField`); a form
+ * from an older tab has neither field and leaves the setting as it was.
+ */
+export function ratingCommentsFromForm(
+  marker: FormDataEntryValue | null,
+  value: FormDataEntryValue | null,
+): boolean | undefined {
+  if (marker === null) return undefined;
+  return value === "on";
+}
 
 export const createInviteSchema = z.object({
   teamId: z.uuid(),

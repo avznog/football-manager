@@ -43,9 +43,27 @@ export const ratingScoreSchema = z.coerce
  */
 const identifierSchema = z.uuid("Ce formulaire est invalide, recharge la page.");
 
+/**
+ * The longest comment a note may carry (decision 248) — a tweet, a sentence or two. The same bound
+ * as the `ratings_comment_length` check, and the `maxLength` of the field on the notation screen.
+ */
+export const RATING_COMMENT_MAX = 280;
+
+/**
+ * A note's optional comment. Trimmed, and an empty one is no comment at all (`undefined`), so a row
+ * the reader left blank stores null rather than « ». Only read when the team has the comments on:
+ * `readRatingEntries` never hands one over otherwise.
+ */
+export const ratingCommentSchema = z
+  .string()
+  .trim()
+  .max(RATING_COMMENT_MAX, `Un commentaire fait au plus ${RATING_COMMENT_MAX} caractères.`)
+  .transform((comment) => (comment.length > 0 ? comment : undefined));
+
 export const ratingEntrySchema = z.object({
   ratedMemberId: identifierSchema,
   score: ratingScoreSchema,
+  comment: ratingCommentSchema.optional(),
 });
 
 export const submitRatingsSchema = z.object({
@@ -67,8 +85,12 @@ export type SubmitRatingsInput = z.infer<typeof submitRatingsSchema>;
  * The whole set is submitted in a single POST — which decision 021 had to *ask* for, because the old
  * card-at-a-time flow saved one note per round trip. Under decision 137 it is structural: the screen
  * is one list with one button, so there is no half-submitted state to anchor on. Fields are named
- * `score:<teamMemberId>`, and there is no longer a `comment:<teamMemberId>` — the free-text field and
- * its column are gone.
+ * `score:<teamMemberId>` and, when the team has comments on, `comment:<teamMemberId>` (decision 248).
+ *
+ * **A comment is read only when `comments` is true**, which the action takes from the team's row and
+ * never from the form. With the switch off a `comment:` field is dropped here, not refused: a tab
+ * opened before the coach turned it off still sends its twelve notes, and loses only the words.
+ * A comment with no score beside it is dropped too — there is no note for it to belong to.
  *
  * **A player with no field is skipped, not rejected.** Under the slider screen every target submits a
  * value, so this leniency catches only the awkward paths: a disabled control, a member removed from
@@ -81,17 +103,27 @@ export type SubmitRatingsInput = z.infer<typeof submitRatingsSchema>;
  */
 export function readRatingEntries(
   entries: Iterable<[string, FormDataEntryValue]>,
-): { ratedMemberId: string; score: unknown }[] {
+  options: { comments: boolean } = { comments: false },
+): { ratedMemberId: string; score: unknown; comment?: unknown }[] {
   const scores = new Map<string, string>();
+  const comments = new Map<string, string>();
 
   for (const [key, value] of entries) {
     if (typeof value !== "string") continue;
-    if (!key.startsWith("score:")) continue;
 
-    const memberId = key.slice("score:".length);
-    // An empty value is a control that submitted nothing, not a note of zero.
-    if (memberId.length > 0 && value.trim().length > 0) scores.set(memberId, value.trim());
+    if (key.startsWith("score:")) {
+      const memberId = key.slice("score:".length);
+      // An empty value is a control that submitted nothing, not a note of zero.
+      if (memberId.length > 0 && value.trim().length > 0) scores.set(memberId, value.trim());
+    } else if (options.comments && key.startsWith("comment:")) {
+      const memberId = key.slice("comment:".length);
+      // Kept raw: `ratingCommentSchema` trims it and reports one that is too long.
+      if (memberId.length > 0 && value.trim().length > 0) comments.set(memberId, value);
+    }
   }
 
-  return [...scores.entries()].map(([ratedMemberId, score]) => ({ ratedMemberId, score }));
+  return [...scores.entries()].map(([ratedMemberId, score]) => {
+    const comment = comments.get(ratedMemberId);
+    return comment === undefined ? { ratedMemberId, score } : { ratedMemberId, score, comment };
+  });
 }

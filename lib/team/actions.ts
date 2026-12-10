@@ -30,6 +30,7 @@ import { getActiveCoachIds } from "./queries";
 import {
   createInviteSchema,
   memberTargetSchema,
+  ratingCommentsFromForm,
   setTeamFormationSchema,
   teamRoleSchema,
   updateMemberSchema,
@@ -140,6 +141,10 @@ export async function updateTeam(_prev: FormState, formData: FormData): Promise<
     secondaryColor: formData.get("secondaryColor"),
     // A form posted by an older tab has no crest field at all, and that must mean "leave it".
     crest: formData.get("crest") ?? CREST_KEEP,
+    ratingCommentsEnabled: ratingCommentsFromForm(
+      formData.get("ratingCommentsField"),
+      formData.get("ratingComments"),
+    ),
   });
   if (!parsed.success) return toFormState(parsed.error);
 
@@ -154,6 +159,9 @@ export async function updateTeam(_prev: FormState, formData: FormData): Promise<
       // `undefined` is Drizzle's "do not touch this column", which is exactly what the untouched
       // file input means; `null` is the coach asking for the crest to go.
       crestUrl: parsed.data.crest,
+      // Same « `undefined` leaves it » rule. Turning it off keeps the comments already written; they
+      // are simply no longer shown (decision 248).
+      ratingCommentsEnabled: parsed.data.ratingCommentsEnabled,
     })
     .where(eq(teams.id, parsed.data.teamId));
 

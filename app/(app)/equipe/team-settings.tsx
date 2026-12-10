@@ -17,6 +17,10 @@ import { CrestField } from "./crest-field";
  * carries the primary one (decision 011), and it shows the crest in place of the coloured disc as soon
  * as there is one. Until this card existed the colours could only be set at the moment the team was
  * created — which meant in practice never — and the crest could not be set at all.
+ *
+ * « Commentaires sur les notes » (decision 248) is here too: one team-wide switch, off by default. A
+ * hidden `ratingCommentsField` says the form carried it, because an unticked checkbox posts nothing
+ * and a tab opened before the switch existed must not turn it off.
  */
 export function TeamSettings({
   teamId,
@@ -24,19 +28,21 @@ export function TeamSettings({
   crestUrl,
   primaryColor,
   secondaryColor,
+  ratingCommentsEnabled,
 }: {
   teamId: string;
   name: string;
   crestUrl: string | null;
   primaryColor: string;
   secondaryColor: string;
+  ratingCommentsEnabled: boolean;
 }) {
   const [state, action] = useActionState(updateTeam, undefined);
 
   return (
     <Card
       title="Réglages de l’équipe"
-      description="Le nom, le blason, et les couleurs du maillot — celles des joueurs sur le terrain."
+      description="Le nom, le blason, les couleurs du maillot — celles des joueurs sur le terrain — et les commentaires sur les notes."
     >
       {/* A form inside the 720 px « read » page: on desktop it keeps the 32rem of every form page
           (decision 227) rather than stretching a team name across the card. The phone is unchanged. */}
@@ -86,6 +92,23 @@ export function TeamSettings({
             error={state?.fieldErrors?.secondaryColor?.[0]}
           />
         </div>
+
+        <label className="flex items-start gap-3 text-sm text-ink">
+          <input type="hidden" name="ratingCommentsField" value="1" />
+          <input
+            name="ratingComments"
+            type="checkbox"
+            defaultChecked={ratingCommentsEnabled}
+            className="mt-0.5 size-5 shrink-0 accent-accent"
+          />
+          <span className="space-y-0.5">
+            <span className="block font-medium">Commentaires sur les notes</span>
+            <span className="block text-ink-muted">
+              Chaque joueur peut ajouter quelques mots à chaque note qu’il donne. Comme les notes, seul
+              le coach les lit, et celui qui les a écrits.
+            </span>
+          </span>
+        </label>
 
         <SaveButton />
       </form>

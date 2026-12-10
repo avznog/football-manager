@@ -8126,3 +8126,14 @@ Paris day, scheduled ones included.
 
 Released **v1.9.0** at the owner's request; linked 7orteils to its FSGT pages on prod and imported the
 2025/26 archive on dev and prod (7,419 matches, no failure).
+
+## 2026-12-10 — Comments on notes (decision 248)
+
+Migration `0020_slow_bloodaxe.sql`: `ratings.comment` (≤ 280, checked) and `teams.rating_comments_enabled`
+(default false). The switch is a checkbox in « Réglages de l'équipe » (`updateTeam`, `team:update`, a hidden
+marker so an older tab leaves it alone). `submitRatings` reads the switch from the team's row: off, a
+`comment:` field is dropped and the notes still go in; on, it is trimmed and capped. The notation screen gets
+an optional field under each slider and shows a sent note's comment; the coach's per-note list on the match
+page shows them under the chips. Nobody else ever reads one — the notes themselves are the coach's (137, 190).
+Vitest for the cap, the switch both ways in the action, and the settings form. E2E not changed: the fixture
+team keeps the default, so every screen it walks is unchanged.

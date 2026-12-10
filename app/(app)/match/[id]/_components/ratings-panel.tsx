@@ -313,6 +313,25 @@ function PlayerRow({ player }: { player: RatedPlayer }) {
           ))}
         </ul>
       ) : null}
+
+      {/* The words that came with those notes (decision 248), under the chips rather than inside them
+          so a long one does not stretch a chip across the row. `comment` is null for every reader but
+          the coach, and for him too while the team has comments off. */}
+      {player.received.some((note) => note.comment !== null) ? (
+        <ul className="mt-2 space-y-1">
+          {player.received
+            .filter((note) => note.comment !== null)
+            .map((note) => (
+              <li
+                key={note.raterMemberId}
+                className="text-sm break-words whitespace-pre-line text-ink-muted"
+              >
+                <span className="font-medium text-ink">{noteAuthorFr(note)}</span> : «{" "}
+                {note.comment} »
+              </li>
+            ))}
+        </ul>
+      ) : null}
     </>
   );
 }

@@ -2924,3 +2924,8 @@ tracked here. The unchecked lines above stay as history; this section is the sta
       and `affi_cdep.php`); « Contre nous » rows link to the app's match of that day.
 - [x] Shipped as **1.9.0** (2026-12-09); 7orteils linked on prod (e=14933, g=7870); **fsgt-archives** run on
       dev and prod, 2025/26: 316 groups, 7,419 matches each.
+
+## Comments on notes — 2026-12-10
+
+- [x] « Commentaires sur les notes » in « Réglages de l'équipe », off by default; a comment of up to 280
+      characters per note, read by its author and the coach only (decision 248, migration 0020).

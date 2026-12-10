@@ -24,7 +24,8 @@ Deleted on logout. Expired rows are pruned lazily.
 rights, decision 234), `formation_id` (**not null**, one of the four built-ins; the shape every
 composition of the team is drawn on, chosen by its coach — decision 239), `fsgt_team_id` and
 `fsgt_group_id` (nullable: the team's FSGT Île-de-France calendar and league group, for the
-« Championnat » page — decision 245).
+« Championnat » page — decision 245), `rating_comments_enabled` (`boolean`, **not null, default
+false**: the coach's « Commentaires sur les notes » switch, decision 248).
 
 **The team is the tenant.** Every team-owned row reaches `teams`, every query carries the team in its
 predicate, every mutation goes through `can()` with the team, and game-mode payloads may only name the
@@ -287,14 +288,18 @@ filled from the log in the same deploy.
 
 ### `ratings`
 `id`, `match_id`, `rater_member_id`, `rated_member_id`, `score` (`numeric(3,1)`, 0–10 with one
-decimal), `created_at`. Unique `(match_id, rater_member_id, rated_member_id)`.
+decimal), `comment` (nullable `text`, at most 280 characters — `ratings_comment_length`, decision 248),
+`created_at`. Unique `(match_id, rater_member_id, rated_member_id)`.
 
 Rewritten by decision 137, which supersedes 007 on three of its clauses and 024 entirely; decision **139**
 then replaced the rules around it — who may write a row, and what makes one readable — while leaving the
 table itself untouched. 021 is gone with it.
 `comment` was **dropped** and the self-ratings decision 007 required were **deleted**
 (`0007_chubby_silver_samurai.sql`) — see the migration's own header for why each of those is
-irreversible on purpose.
+irreversible on purpose. `comment` came back with decision **248** (`0020_slow_bloodaxe.sql`): written
+only while the team's `rating_comments_enabled` is on, final like the score, kept when the switch goes
+off but no longer shown, and read by exactly the readers of the note itself — its author on the
+notation screen and the coach on the match page.
 
 Invariants:
 - `score` is between 0 and 10 **and lands on a tenth**: two checks, `ratings_score_range` and

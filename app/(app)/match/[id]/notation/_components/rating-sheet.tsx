@@ -25,6 +25,8 @@
  *   that cannot change would be a lie about what the button does.
  * - **No animation, no self row.** Nobody rates himself (decision 137), so the list is simply who
  *   played, minus the reader, and `targets` arrives that way from `getNotationView`.
+ * - **A comment field under each slider, when the team has them on** (decision 248). Optional, one
+ *   short line's worth, and final with its note: a sent row shows the words he wrote, read-only.
  */
 
 import { useActionState, useState } from "react";
@@ -32,6 +34,7 @@ import { useActionState, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
+import { Textarea } from "@/components/ui/textarea";
 import { submitRatings } from "@/lib/rating/actions";
 import {
   RATING_SCORE_DEFAULT,
@@ -48,15 +51,18 @@ import {
 } from "@/lib/rating/labels";
 import { playedLabelFr } from "@/lib/rating/progress";
 import type { RatingTarget } from "@/lib/rating/queries";
+import { RATING_COMMENT_MAX } from "@/lib/rating/validation";
 
 export type RatingSheetProps = {
   teamId: string;
   matchId: string;
   /** Who played, minus the reader, in team-sheet order. Already filtered by the server. */
   targets: readonly RatingTarget[];
+  /** The team's « Commentaires sur les notes » (decision 248): a comment field under each slider. */
+  withComments: boolean;
 };
 
-export function RatingSheet({ teamId, matchId, targets }: RatingSheetProps) {
+export function RatingSheet({ teamId, matchId, targets, withComments }: RatingSheetProps) {
   const [state, action, pending] = useActionState(submitRatings, undefined);
 
   /*
@@ -112,6 +118,7 @@ export function RatingSheet({ teamId, matchId, targets }: RatingSheetProps) {
           >
             <RatingRow
               target={target}
+              withComments={withComments}
               score={scoreOf(target.membershipId)}
               onScore={(score) =>
                 setScores((previous) => ({ ...previous, [target.membershipId]: score }))
@@ -139,12 +146,14 @@ export function RatingSheet({ teamId, matchId, targets }: RatingSheetProps) {
 
 type RatingRowProps = {
   target: RatingTarget;
+  withComments: boolean;
   score: number;
   onScore: (score: number) => void;
 };
 
-function RatingRow({ target, score, onScore }: RatingRowProps) {
+function RatingRow({ target, withComments, score, onScore }: RatingRowProps) {
   const field = `score:${target.membershipId}`;
+  const commentField = `comment:${target.membershipId}`;
   // What he did, not what the sheet planned. Null only for a finished match nobody recorded.
   const playedLabel = playedLabelFr(target.minutes);
 
@@ -165,13 +174,21 @@ function RatingRow({ target, score, onScore }: RatingRowProps) {
    */
   if (target.myScore !== null) {
     return (
-      <p className="flex items-baseline gap-2">
-        <span className={whoClassName}>{who}</span>
-        <span className="font-mono text-lg font-bold text-ink tabular-nums">
-          {ratingScoreFr(target.myScore)}
-        </span>
-        <Badge variant="success">envoyée</Badge>
-      </p>
+      <div className="space-y-1">
+        <p className="flex items-baseline gap-2">
+          <span className={whoClassName}>{who}</span>
+          <span className="font-mono text-lg font-bold text-ink tabular-nums">
+            {ratingScoreFr(target.myScore)}
+          </span>
+          <Badge variant="success">envoyée</Badge>
+        </p>
+        {/* Null whenever the team has comments off, so nothing here needs to know the switch. */}
+        {target.myComment !== null ? (
+          <p className="text-sm break-words whitespace-pre-line text-ink-muted">
+            « {target.myComment} »
+          </p>
+        ) : null}
+      </div>
     );
   }
 
@@ -201,6 +218,22 @@ function RatingRow({ target, score, onScore }: RatingRowProps) {
         valueText={ratingScoreValueTextFr(score)}
         onChange={(event) => onScore(Number(event.target.value))}
       />
+
+      {withComments ? (
+        <>
+          <label htmlFor={commentField} className="sr-only">
+            Commentaire sur {target.displayName}
+          </label>
+          <Textarea
+            id={commentField}
+            name={commentField}
+            rows={2}
+            maxLength={RATING_COMMENT_MAX}
+            placeholder="Un commentaire ? (facultatif)"
+            className="mt-2 min-h-0"
+          />
+        </>
+      ) : null}
     </div>
   );
 }
