@@ -8126,3 +8126,11 @@ Paris day, scheduled ones included.
 
 Released **v1.9.0** at the owner's request; linked 7orteils to its FSGT pages on prod and imported the
 2025/26 archive on dev and prod (7,419 matches, no failure).
+
+## 2026-12-10 — A coach resets a teammate's password (decision 247)
+
+`member:resetPassword` refused on the coach himself in `can()`; `getPasswordResetTarget` (lib/team/queries.ts)
+shared by `resetMemberPassword` and the player page; the action takes a confirmation field and returns
+`{ done: true }`; `ResetPasswordCard` on `/joueur/[id]`. Tests: `can.test.ts`, new `lib/team/actions.test.ts`
+(mocked DB, real argon2), new `e2e/password-reset.spec.ts` — not run in this session (the local database was
+the owner's dev copy), nor the 390 px light/dark look.

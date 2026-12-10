@@ -27,8 +27,11 @@ import { getTeamFormation } from "@/lib/formation/queries";
 import { getPlayerProfile } from "@/lib/player/queries";
 import { shirtNameValueFr } from "@/lib/player/shirt";
 import { removeMember, setMemberRole } from "@/lib/team/actions";
+import { coachPasswordResetRefusalFr } from "@/lib/team/password-reset";
+import { getPasswordResetTarget } from "@/lib/team/queries";
 import { InjuriesCard } from "../_components/injuries-card";
 import { JerseyForm } from "../_components/jersey-form";
+import { ResetPasswordCard } from "../_components/reset-password-card";
 import { ShirtNameForm } from "../_components/shirt-name-form";
 import { PositionsEditor } from "../_components/positions-editor";
 import { PlayerStatsCard } from "../_components/stats-card";
@@ -64,6 +67,20 @@ export default async function PlayerPage({ params }: PageProps<"/joueur/[id]">) 
   // They belong to one member, so they live on that member's page and the list is left to reading.
   const canAppointCoach = can(actor, "team:appointCoach", context);
   const canRemove = can(actor, "member:remove", context);
+  // A teammate's password (decision 247): `can()` already refuses it on himself. Whether the account
+  // is only this team's is a fact about the target (decision 233), so it is read only when `can()`
+  // says yes. The super admin's account gets no card at all; one shared with another team gets the
+  // sentence saying who can change it, rather than a form that would be refused.
+  const passwordTarget =
+    !isSelf && can(actor, "member:resetPassword", context)
+    ? await getPasswordResetTarget(team.id, profile.membershipId)
+    : null;
+  const passwordRefusal =
+    passwordTarget && !passwordTarget.isSuperAdmin
+      ? coachPasswordResetRefusalFr(actor.isSuperAdmin, passwordTarget)
+      : null;
+  const showPassword = passwordTarget !== null && !passwordTarget.isSuperAdmin;
+  const showRemoval = canRemove && !isSelf && !profile.isLastCoach;
 
   const today = parisDate(new Date());
   const status = injuryStatus(profile.injuries, today);
@@ -264,30 +281,48 @@ export default async function PlayerPage({ params }: PageProps<"/joueur/[id]">) 
         </div>
       ) : null}
 
-      {canRemove && !isSelf && !profile.isLastCoach ? (
-        <Card title={removal.titleFr} description={removal.descriptionFr} className={layout.removal}>
-          {/* A plain form: no confirmation dialog to get wrong, and it works without JavaScript.
-              `removeMember` sets `left_at` and sends the coach back to the squad list — this page
-              would be a 404 on the next render.
-
-              It used to say « as with « Supprimer ce match » », and that is no longer the shape of
-              the other one: deleting a match destroys a déroulé and a dozen people's notes, so it
-              got a confirmation screen of its own (decision 191). Removing a member keeps every row
-              he is in — it is reversible in a way a deletion is not — so it stays one tap. */}
-          <form action={removeMember}>
-            <input type="hidden" name="teamId" value={team.id} />
-            <input type="hidden" name="memberId" value={profile.membershipId} />
-            <Button
-              type="submit"
-              variant="danger"
-              fullWidth
-              aria-label={removal.buttonFr}
-              className="lg:w-auto"
-            >
-              {removal.buttonFr}
-            </Button>
-          </form>
-        </Card>
+      {showPassword || showRemoval ? (
+        // One grid cell for the two administrative cards, so the desktop placement stays one class.
+        <div className={`space-y-6 ${layout.removal}`}>
+          {showPassword ? (
+            passwordRefusal ? (
+              <Card title="Mot de passe">
+                <p className="text-sm text-ink-muted">{passwordRefusal}</p>
+              </Card>
+            ) : (
+              <ResetPasswordCard
+                teamId={team.id}
+                memberId={profile.membershipId}
+                displayName={profile.displayName}
+              />
+            )
+          ) : null}
+          {showRemoval ? (
+            <Card title={removal.titleFr} description={removal.descriptionFr}>
+              {/* A plain form: no confirmation dialog to get wrong, and it works without JavaScript.
+                  `removeMember` sets `left_at` and sends the coach back to the squad list — this page
+                  would be a 404 on the next render.
+    
+                  It used to say « as with « Supprimer ce match » », and that is no longer the shape of
+                  the other one: deleting a match destroys a déroulé and a dozen people's notes, so it
+                  got a confirmation screen of its own (decision 191). Removing a member keeps every row
+                  he is in — it is reversible in a way a deletion is not — so it stays one tap. */}
+              <form action={removeMember}>
+                <input type="hidden" name="teamId" value={team.id} />
+                <input type="hidden" name="memberId" value={profile.membershipId} />
+                <Button
+                  type="submit"
+                  variant="danger"
+                  fullWidth
+                  aria-label={removal.buttonFr}
+                  className="lg:w-auto"
+                >
+                  {removal.buttonFr}
+                </Button>
+              </form>
+            </Card>
+          ) : null}
+        </div>
       ) : null}
     </PageContainer>
   );

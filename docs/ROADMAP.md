@@ -2924,3 +2924,8 @@ tracked here. The unchecked lines above stay as history; this section is the sta
       and `affi_cdep.php`); « Contre nous » rows link to the app's match of that day.
 - [x] Shipped as **1.9.0** (2026-12-09); 7orteils linked on prod (e=14933, g=7870); **fsgt-archives** run on
       dev and prod, 2025/26: 316 groups, 7,419 matches each.
+
+## A coach resets a teammate's password — 2026-12-10
+
+- [x] « Réinitialiser le mot de passe » on a teammate's profile, coach only, never on himself, never for the
+      super admin or an account shared with another team (decision 247; `e2e/password-reset.spec.ts`).
