@@ -1,6 +1,15 @@
 # Roadmap
 
-Status legend: `[ ]` not started · `[~]` in progress · `[x]` done
+Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` closed without being done
+
+**Where things stand, 2026-12-25: nothing is open.** Production and dev both carry **1.10.0** (tagged
+2026-12-10). The owner closed the backlog on 2026-12-02: he kept five bugs and the polish, both shipped in
+1.8.3, and dropped the rest (« Open backlog, triaged » near the end). Everything since then, sections
+« Backlog 6 » onwards, has shipped.
+
+So `[-]` is **history, not a to-do list**: the line keeps its original text, file and line numbers included,
+and those describe the code of its day. Do not pick one up unless the owner asks for it. New work gets its
+own dated section at the end of this file, and a `[ ]` there means it is really open.
 
 ## M0 — Foundations
 - [x] Next.js + TypeScript + Tailwind scaffold, mobile-first shell, light/dark theming
@@ -155,7 +164,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done
       they look: `lib/auth/can.test.ts:79` pins a *player* out of somebody else's positions and `:126`
       a *non-playing* coach out of his own, while the `playerCoach` fixture at `:27` — the actor the
       old fallback actually let through — is never once asked about a foreign `targetMemberId` — *done, verified 2026-12-02: `e2e/positions.spec.ts` saves through the editor, and `lib/auth/can.test.ts:225` asks `playerCoach` about a foreign `targetMemberId`*
-- [ ] The **second** field-error defect on the same form, which the first fix does not cover:
+- [-] The **second** field-error defect on the same form, which the first fix does not cover:
       `teamId` and `memberId` are rendered nowhere. `positions-editor.tsx:101` asks
       `fieldErrorsUnder` for `"primary", "secondary"` only, so a rejected identifier — « Ce formulaire
       est invalide, recharge la page. », which is what a stale or forged form produces — leaves the
@@ -283,7 +292,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done
       the `drag` state of the render its handler was attached to: released in the same task as the move
       it still sees `moved: false`, calls `onTap`, and the test passes for a reason that has nothing to
       do with dragging. **That closure has now produced a false negative twice in this repository**
-- [ ] No other screen has a drag test. The gesture is one implementation — the React part in
+- [-] No other screen has a drag test. The gesture is one implementation — the React part in
       `components/pitch/usePitchDrag.ts` over the rules in `lib/pitch/drag.ts` — with three callers: the
       composition editor, which now has one, plus TERRAIN's `components/action-sheet/terrain-sheet.tsx`
       and `app/(app)/stats/equipe-type/_components/seven-pitch.tsx`. What a drop
@@ -369,37 +378,37 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done
       four of them redrawn: a 24-unit grid stroked at 1.75 holds about four strokes before it turns to
       mud. `ACTION_ICONS` is keyed by tile; `REMARK_ICONS` is a total `Record<RemarkKind, ReactNode>`,
       so a seventh kind added without a drawing fails `tsc` instead of shipping a blank tile
-- [ ] Two shapes of the match bar still do not fit at 393 px and cannot at any font metric: « 10 – 10 »
+- [x] Two shapes of the match bar still do not fit at 393 px and cannot at any font metric: « 10 – 10 »
       with a stoppage span wants 370 of the 369 available, and a match long enough to print « 120:00 »
       wants 388. Today the action slot absorbs it by clipping — TERRAIN loses up to 19 px of its right
       edge, which is legible from context and is why that child was chosen to yield. What would actually
       fix it is a shorter action word or an icon with its name in the `aria-label`, and neither should be
       designed from the arithmetic alone: « TERRAIN » is the word the owner's team uses out loud, and an
       icon for « ajuster le terrain » is not obvious. At 375 px the typical row still has 30 px spare, so
-      this is a tail case and not a phone size
-- [ ] Ask the team whether anybody reads the underline. Decision 117 replaced the « Nous » caption with a
+      this is a tail case and not a phone size — *done 2026-12-02 for « 10 – 10 » in stoppage (#304: a smaller clock under 400 px in `match-bar.tsx`); the « 120:00 » case was dropped*
+- [-] Ask the team whether anybody reads the underline. Decision 117 replaced the « Nous » caption with a
       mark on our own numeral, and the mark is **unlabelled**: the fact is in the `aria-label` and in
       decision 061's ours-first ordering, but nothing on screen says an underline means « nous ». The
       question is not answerable from a desk — one match watched over somebody's shoulder settles it. If it
       reads as decoration, the 34 px have to come from somewhere else, and the candidate is the item
       above: a shorter action word buys more than the caption cost
-- [ ] `hasFinalWhistle(matchId)` — one existence query, the `hasMatchEvents` shape with
+- [x] `hasFinalWhistle(matchId)` — one existence query, the `hasMatchEvents` shape with
       `type = 'FINAL_WHISTLE'` and the same not-voided predicate — so the match page can self-heal a
       stale `matches.status` without paying `getLiveMatch`'s seven queries on every view (decision 113).
       Until it exists, a match whose log holds a final whistle but whose column still says `live`
-      badges « En cours » on the calendar and hides « Voir le résumé » until somebody opens game mode
-- [ ] `COMMENT` in the retro-entry screen. The owner asked for a comment *during* the match, so
+      badges « En cours » on the calendar and hides « Voir le résumé » until somebody opens game mode — *done 2026-12-02 (#303): `hasFinalWhistle` and `healFinishedMatch` (`lib/match/heal.ts`), on the match page and the calendar*
+- [-] `COMMENT` in the retro-entry screen. The owner asked for a comment *during* the match, so
       `RETRO_FACT_TYPES` was left alone; `retroFactNeedsMember` would need a third case — the note is
       required, the player is not
-- [ ] Reading the comments attached to a player on that player's own page. The event carries
+- [-] Reading the comments attached to a player on that player's own page. The event carries
       `memberId`, so the data is there the day it is wanted
-- [ ] A remark can only be tapped **live**. `RETRO_FACT_TYPES` in `lib/retro/log.ts` is untouched, so a
+- [-] A remark can only be tapped **live**. `RETRO_FACT_TYPES` in `lib/retro/log.ts` is untouched, so a
       match typed up afterwards carries none — the same gap as the `COMMENT` line above and for the
       same reason: the owner asked for a remark during the match. `retroFactNeedsMember` would need a
       case where the player is required and there is no free text, which is the easier half; what the
       retro form would have to grow is a kind picker, and whether a judgement made from memory a
       fortnight later is worth recording is a product question, not a missing branch
-- [ ] **No per-remark statistics at all.** Nothing counts « mauvaise passe » per player, and nothing
+- [-] **No per-remark statistics at all.** Nothing counts « mauvaise passe » per player, and nothing
       should until somebody decides what the count is *for*: these are the one thing in the log that is
       an opinion rather than an observation (decision 122), and a season table of them is a judgement
       about a teammate that the rest of the team can read. `match_player_stats` has no column for one,
@@ -439,10 +448,10 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done
       injury history spelled the month out where a record wants digits; the calendar row said
       « dim. 27 sept. » in a list that crosses 1 January. `formatDate` beside `formatTime` in
       `lib/calendar/time.ts` is now the only place that knows the shape (decision 101)
-- [~] The app answers a thumb. The functions were deployed in `iad1` with the database in `eu-west-2`,
+- [-] The app answers a thumb. The functions were deployed in `iad1` with the database in `eu-west-2`,
       so every render crossed the Atlantic once per query — `lhr1` now, decision 111. What is left is
       the half no region fixes: nothing on screen acknowledges a tap, and pages await their queries in
-      sequence. Assigned to the other machine, brief at the top of `COORDINATION.md`
+      sequence. Assigned to the other machine, brief at the top of `COORDINATION.md` — *overtaken: the app left Vercel's regions for the VPS (decision 242), #114 and #304 acknowledge taps on the tab bar and the chips; the rest was dropped 2026-12-02*
 - [x] …and the sentences too: « dimanche 27/09/2026 à 10:30 », « dim. 27/09/2026 », « demain,
       28/09/2026 », « Blessé depuis le 13/09/2026 ». Decision 101 had kept the month as a word inside
       prose; the 390 px pass showed the prose date sitting three centimetres above the numeric one, so
@@ -480,18 +489,18 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done
       of them moved out of `page.tsx` into `best-seven-copy.ts` to be testable at all. `NO_FORMATION_FR`
       lost « ou choisis une forme toi-même **ci-dessus** », which the move turned from misplaced into
       false (decision 116)
-- [ ] `sevenQuestionKey` carries the question and not the data. If the server ever recomputes a different
+- [-] `sevenQuestionKey` carries the question and not the data. If the server ever recomputes a different
       optimum for the same competition · criterion · direction · formation — a `revalidate`, a
       `router.refresh()`, a rating or a final whistle landing while the page is open — the pitch would keep
       the old seven while the list and the notes below it update: decision 116's defect in the one input the
       key omits. Nothing on this route calls `refresh()` today, so it is latent rather than live; the cheap
       belt is to fold a signature of the computed optimum, or `stats.matchesConsidered`, into the key
-- [ ] A desktop keyboard stepping through one of those selects navigates on **every arrow key**. A closed
+- [x] A desktop keyboard stepping through one of those selects navigates on **every arrow key**. A closed
       native `<select>` fires `change` per keypress in most desktop browsers, so « Buts » → « Sans
       encaisser » costs two server renders and two history entries where the chips it replaced cost one.
       iOS — the target — commits once when the picker closes, which is why this is a follow-up and not a
       fix. The shape of one is to commit on `blur` or `Enter` for keyboard interaction without breaking the
-      pointer path that already works
+      pointer path that already works — *done 2026-12-02 (#304): the selects wait for Enter or blur on a keyboard (`controls.tsx`)*
 - [x] The four-up grid at `sm` has never been seen with four selects in it: the demo team has one played
       formation, so the formation select is absent and the row is three. `grid-cols-2 sm:grid-cols-4` is
       asserted in the class list and nowhere in a browser. A fixture with two played shapes would settle it — *obsolete 2026-12-02: no formation select any more (decision 239); `controls.tsx:96` is `sm:grid-cols-3`*
@@ -506,7 +515,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done
       written at the final whistle from `positionSpells`, plus a backfill by replaying the log. A
       migration, a change to the freeze path and a backfill — worth doing, not worth smuggling into
       the screen that revealed it
-- [ ] **Save an « équipe type » as a real composition.** The obvious next ask after the pitch exists,
+- [-] **Save an « équipe type » as a real composition.** The obvious next ask after the pitch exists,
       and a genuinely different feature: it writes `compositions` rows, so it has to respect invariant
       3 — a composition is never applied automatically, the coach confirms it
 - [x] The pre-fill notice names its source without stuttering: « Équipe reprise de la composition de
@@ -728,11 +737,11 @@ it stands.
 - [x] **One guard that looks cosmetic and is not.** The match page's rating card dropped `notation.played`
       and gained `progress.requiredCount > 0`: an empty set is *vacuously* complete, so without it a match
       nobody played would congratulate every reader on having noted everybody
-- [ ] **The crafted form post is still not tried by hand.** `lib/rating/validation.ts` and
+- [-] **The crafted form post is still not tried by hand.** `lib/rating/validation.ts` and
       `submitRatings` refuse a note on yourself and a note on a 0-minute substitute, and unit tests cover
       both, but nobody has posted the form fields directly to prove the server and not the screen is what
       refuses. That is the half no screenshot can demonstrate
-- [ ] **Whether 5,0 as a default produces a squad of average players** is a question for the owner after
+- [-] **Whether 5,0 as a default produces a squad of average players** is a question for the owner after
       a real Sunday, and not one a session can answer. If it does, the answer is not a « passer sans
       noter » button — it is a different control
 
@@ -1025,7 +1034,7 @@ tag during this rework** (decision 146): every item below reaches the preview on
       every run — and the password's hour in Vercel is a real fact, not a doubt. The decision is the
       owner's and the item is not waiting on anything; do not re-propose it. The same entry closes the
       database wipe and the Neon `neondb_owner` rotation
-- [ ] Verify on a real iPhone and Android in daylight — `docs/DEPLOY.md` §6. No longer blocked by the
+- [-] Verify on a real iPhone and Android in daylight — `docs/DEPLOY.md` §6. No longer blocked by the
       login page; it now waits only on an account to log in with
 - [x] Preview has its own Neon branch. Decision 080 removed the hazard by removing the previews and this
       item kept the real fix on the list, because « we turned it off » is not « we solved it ». Decision
@@ -1113,20 +1122,20 @@ the reachable-turf finding below an **under**-statement on device rather than an
 
 ### The screens that state something untrue
 
-- [ ] A match still being played is announced as a win. The pinned calendar card is chipped « En
+- [x] A match still being played is announced as a win. The pinned calendar card is chipped « En
       cours » and prints « 1 – 0 » beside a solid green **V**, and its screen-reader text reads
       « Victoire, 1 – 0 » — a result declared for a match nobody has finished.
       `app/(app)/calendrier/_components/next-event-card.tsx:92` renders `ScorePill` for any match with
       a derived score; the `live` flag computed at `:41` only picks the border colour. The same class
       of defect as « 0 – 0 » for an unrecorded match, and the fix belongs next to it in
-      `event-parts.tsx:86`: a live score is a running score, never a verdict
+      `event-parts.tsx:86`: a live score is a running score, never a verdict — *done 2026-12-02 (#303): a live match shows its score and no V/N/D*
 - [x] The recap contradicts itself about who came on. In « Les notes », Yanis and Fabien carried « entré
       en jeu »; in « Temps de jeu » a few hundred pixels below, the same two men were « non entré ·
       0 min ». The badge still reads `squadRole === "substitute"`, and it is now true: decision 137 put
       only the men with `minutes > 0` in that list, so a named substitute who stayed on the bench is not
       in it to be mis-described. Fixed by the list's membership rule rather than by the line this item
       pointed at — worth saying, because the line is still there and still reads the sheet
-- [ ] « Ce match a été saisi après coup, sans composition : les temps de jeu viennent de la saisie »
+- [-] « Ce match a été saisi après coup, sans composition : les temps de jeu viennent de la saisie »
       is shown for a match nothing has been entered for — the same screen still offers « Saisir le
       match », which only renders when `score === null`. `lib/composition/plan.ts:437` branches on
       `match.entryMode === "retro"` alone and never on whether a log exists, so it describes a record
@@ -1139,9 +1148,9 @@ the reachable-turf finding below an **under**-statement on device rather than an
       matchs que tu as notés » — was overtaken: decision 137 deleted the gate, so the podium is the
       same for every reader and needs no viewer-relative label. The card now reads « Moyenne reçue, à
       partir de 3 matchs notés », which is an absolute leaderboard and is now true
-- [ ] The rank column invents an order among ties: #2 Ali 8,0, #3 Hugo 8,0, #4 Karim 8,0, and #4
+- [x] The rank column invents an order among ties: #2 Ali 8,0, #3 Hugo 8,0, #4 Karim 8,0, and #4
       Rayan 1 but above #5 Ali 1 but. `app/(app)/stats/_components/leaderboard.tsx:50` prints
-      `{index + 1}`; a competition rank repeats on equal values
+      `{index + 1}`; a competition rank repeats on equal values — *done 2026-12-02 (#303): `competitionRanks` in `lib/stats/ranks.ts`*
 - [x] A rating for a man who never came on: Fabien read MATCHS 0 · MINUTES 0′ · NOTE 5,0 « sur 4
       notes » on the coach's `/stats` (« 3 fois remplaçant »). This item offered two fixes and decision
       137 took the first: the notation screen does not offer a 0-minute substitute, and the Server Action
@@ -1151,7 +1160,7 @@ the reachable-turf finding below an **under**-statement on device rather than an
       sorts on the rate and uses `marked` only as a tie-break, while « Meilleures notes » enforces
       `MIN_RATED_MATCHES = 3` for precisely this reason (`MIN_RATINGS` when this was written; renamed by
       decision 137, which changed its denominator from notes to matches and not its argument)
-- [ ] Three already-archived competitions are advised to « Archive-la plutôt », beside a control that
+- [-] Three already-archived competitions are advised to « Archive-la plutôt », beside a control that
       only offers « Réactiver ». `lib/competition/labels.ts:56-72` never receives
       `competition.archived`, so the advice clause is unconditional
       (`app/(app)/equipe/competition-manager.tsx:151`)
@@ -1174,27 +1183,27 @@ the reachable-turf finding below an **under**-statement on device rather than an
       (decision 127). Three for three behind the `-ez` imperative rather than behind « vous » is the
       argument for the grep, not a coincidence — and the grep this item asked for is a **test** now, not a
       line in a review checklist: see the two items at the end of this section
-- [ ] « À **Les** grosses courges », on every away fixture whose opponent's name opens with an
+- [x] « À **Les** grosses courges », on every away fixture whose opponent's name opens with an
       article. `lib/calendar/labels.ts:111` is `` `${isHome ? "contre" : "à"} ${opponentName}` `` with
       no elision, so « à » never contracts to « aux » or « au », and « à FC des Deux-Ponts » claims to
       name a ground while « contre » names a club. It is the row's own heading — the one line that
-      does not truncate — so it is the most visible text in the calendar
+      does not truncate — so it is the most visible text in the calendar — *done 2026-12-02 (#304): « aux » and « au » in `lib/calendar/labels.ts`*
 - [x] « 0 joueur**s** avec des minutes », and « 1 joueurs » for the same reason: the plural is
       hard-coded at `app/(app)/match/[id]/saisie/_components/retro-form.tsx:455` while its own
       siblings two lines below guard it. French takes the singular after zéro and after un — *done, verified 2026-12-02: `lib/retro/labels.ts:112-115` takes the singular after zéro and un*
-- [ ] « clean sheet » and « Clean sheets » in English, next to « sans encaisser » — the French for it
+- [-] « clean sheet » and « Clean sheets » in English, next to « sans encaisser » — the French for it
       — elsewhere on the same screens. Worse, the team card's « Clean sheets 1 » and the keepers'
       « Hugo 2 · Mehdi 0 » are different quantities (decision 018) under one label, so `/stats`
       appears to say 1 = 2 + 0. `recap/_components/scoreboard.tsx:79`, `team-summary.tsx:70`,
       `keepers.tsx:39`, `joueur/_components/stats-card.tsx:97`
-- [ ] A colon opens a line: « poste secondaire ⏎ : Milieu offensif central » on `/moi`. A plain space
+- [x] A colon opens a line: « poste secondaire ⏎ : Milieu offensif central » on `/moi`. A plain space
       before the colon is breakable; French typography needs a narrow no-break space
       (`lib/player/positions.ts:133`, `:136`, `:139`). The same wrap splits a count from its label in
-      the availability line — « 4 ⏎ sans réponse » — at `lib/calendar/timeline.ts:316`
+      the availability line — « 4 ⏎ sans réponse » — at `lib/calendar/timeline.ts:316` — *done 2026-12-02 (#304): a no-break space in `lib/player/positions.ts`; the availability line went with decision 156*
 - [x] « Déplacer le poste de attaquant » in an accessible name:
       `components/composition/composition-editor.tsx:960` interpolates the position bare, when
       `atPositionFr` in `db/reference` exists for this and is used forty lines earlier — *done, verified 2026-12-02: the string is gone; `composition-editor.tsx:476` uses `atPositionFr`*
-- [ ] « 1 csc » is the one abbreviation on a screen that spells everything else out in a sentence
+- [x] « 1 csc » is the one abbreviation on a screen that spells everything else out in a sentence — *done 2026-12-02 (#304): « N buts contre son camp » in `minutes-table.tsx`*
 - [x] **Decision 074 is a test now, not a convention** — `tutoiement.test.ts` at the repository root
       walks `app/`, `components/`, `lib/` and `db/` as text with `node:fs` and fails on « vous »,
       « votre », « vos » and a curated list of `vous` imperatives in any line that is not a comment. It
@@ -1208,7 +1217,7 @@ the reachable-turf finding below an **under**-statement on device rather than an
       and naming them. The uncomfortable half is in the decision
       entry: `lib/match/presenter.test.ts:428` was asserting « Touchez un joueur pour le faire entrer. »
       verbatim, so a test was holding one of the eight in place
-- [ ] **16 unit-test assertions are incidental verbatim tripwires on French copy.** Each pins a whole
+- [-] **16 unit-test assertions are incidental verbatim tripwires on French copy.** Each pins a whole
       French user-facing string with `toBe`, so any future copy fix — a tutoiement fix included — breaks
       a test that was never about copy. That is not hypothetical: it is exactly how
       `lib/match/presenter.test.ts:428` came to be pinning « Touchez un joueur pour le faire entrer. »
@@ -1238,7 +1247,7 @@ the reachable-turf finding below an **under**-statement on device rather than an
 
 ### The phone
 
-- [ ] **The composition editor has no tappable post when it opens** — the worst of everything found.
+- [-] **The composition editor has no tappable post when it opens** — the worst of everything found.
       At 393 × 852 and `scrollY = 0`: the pitch box sits at 508–918 while the sticky dock occupies
       588–780 and the tab bar 795–852, so **80 of 410 px** of turf is in the clear band. On the create
       route it is **zero of 410**: the dock's top edge bisects the « Terrain » card heading and slices
@@ -1251,7 +1260,7 @@ the reachable-turf finding below an **under**-statement on device rather than an
       scrolling"; the real chrome above the turf is 508 px, because that arithmetic counts the app
       header and not the page header, the formation card, or the pre-fill notice
       (`app/(app)/match/[id]/composition/_components/editor-screen.tsx:212-229`). The cap is not the
-      problem and shrinking the pitch is not the fix
+      problem and shrinking the pitch is not the fix — *checked 2026-12-02 and left: 6 of 7 posts are tappable on open, the keeper is one scroll away*
 - [x] The dock floats 15 px too high, leaving a window onto the scrolling turf between it and the tab
       bar. `composition-editor.tsx:224` pins it at `bottom-[calc(4.5rem+env(safe-area-inset-bottom))]`
       = 72 px, and the tab bar is 57 px plus its own `safe-pb`; the gap survives any inset. It reads as
@@ -1284,7 +1293,7 @@ the reachable-turf finding below an **under**-statement on device rather than an
       Two acknowledgements and no third: a `<Suspense>` boundary was built for `/stats` and thrown
       away, because the shell commits before the 180 ms and the hairline then never paints at all —
       0 hairlines at 100 ms on `/stats` against 1 at 300 ms on `/calendrier` (decision 123)
-- [ ] `/stats` costs 844 ms of the 844 ms it takes to appear on an emulated 4G phone — 2.4× its
+- [-] `/stats` costs 844 ms of the 844 ms it takes to appear on an emulated 4G phone — 2.4× its
       neighbours, and 314 ms against 109 ms as a local load. Its own aggregation, not the shared auth
       prefix. **And not a `<Suspense>` boundary**, which earlier notes in this file and in
       `docs/SESSIONS.md` called the one screen where one would pay for itself: it was written, measured
@@ -1295,7 +1304,7 @@ the reachable-turf finding below an **under**-statement on device rather than an
       when the query outruns the shell flush, so the fast case keeps the no-JS path and the slow case,
       which is the phone case, loses it. The fix here is the aggregation, not a shape to look at while
       it runs (decision 123)
-- [ ] **Two things about the tab bar that only the owner's phone can answer**, both written as checks
+- [-] **Two things about the tab bar that only the owner's phone can answer**, both written as checks
       to run rather than as defects. First, whether iOS Safari's own bottom toolbar is consuming the
       first tap: the viewport is `viewportFit: "cover"` at `app/layout.tsx:27`, so the bar sits in the
       region Safari's chrome occupies and then collapses out of, and « sometimes nothing happens »
@@ -1306,54 +1315,54 @@ the reachable-turf finding below an **under**-statement on device rather than an
       with a `fixed` bar: on iOS that combination has historically shifted or detached fixed children,
       and nothing on Linux reproduces it. Neither check needs a code change to perform, and neither
       should be written up as fixed until it has been seen on the device
-- [ ] The `/stats` filter and sort chips have `hover:` and `transition-colors` and **no** `active:`
+- [x] The `/stats` filter and sort chips have `hover:` and `transition-colors` and **no** `active:`
       either — `app/(app)/stats/_components/filters.tsx:70` and `:152` — so on a phone, where
       `hover:` never fires (decision 072), a chip tap has no pressed state at all. Found while giving
       the tab bar one and deliberately left alone: it is the same defect on a different surface, and
-      it belongs to a pass over every tappable chip row rather than to the tab-bar slice
-- [ ] The auth prefix is four *dependent* database round trips before any page's own first query:
+      it belongs to a pass over every tappable chip row rather than to the tab-bar slice — *done 2026-12-02 (#304): `active:` on the chips in `filters.tsx`*
+- [-] The auth prefix is four *dependent* database round trips before any page's own first query:
       `readSession` → `users` → `teamMembers` → `teams`, in `lib/auth/dal.ts`. Two of the four collapse
       into joins. In-region that is single-digit milliseconds, so this is a tidiness item and must not
       be described as a latency fix — measured, the server contributes 31–35 ms to a whole screen
-- [ ] Tap targets below Apple's 44 × 44 pt floor, in the places most used with a thumb: the player
+- [x] Tap targets below Apple's 44 × 44 pt floor, in the places most used with a thumb: the player
       names in every availability list are links as small as **16 × 32** (« Ali », « Léo » 24 × 32) —
       thirteen of them per screen; the `/stats` filter and sort chips are 36 px tall; « Détails » on
       the calendar is 45 × 20; « Rejoindre une équipe » on the login screen is 141 × **19**; the header
-      avatar is 40 × 44. A 24 px target is not a defect in a screenshot and is a defect in a hand
+      avatar is 40 × 44. A 24 px target is not a defect in a screenshot and is a defect in a hand — *done 2026-12-02 (#304) for the chips and the avatar, 44 px both; the availability lists went with decision 156, and the login link was dropped*
 - [x] The relance textarea slices its last line through the middle of the glyphs. `rows={4}` is fixed
       at `app/(app)/calendrier/_components/reminder-card.tsx:51` while the message grows with the
       squad, and thirteen names need five lines at 393 px. Half a line of text reads as a broken
       render, not as an invitation to scroll — and this card exists to be read and copied — *obsolete 2026-12-02: the relance card went with availability (decision 156)*
-- [ ] *(« Présence » is no longer a sort tab since decision 155.)* The `/stats` competition filter is hard-clipped at the viewport edge with no affordance:
+- [x] *(« Présence » is no longer a sort tab since decision 155.)* The `/stats` competition filter is hard-clipped at the viewport edge with no affordance:
       « Amical (arch… » is sliced mid-word and a fifth chip (« Tournoi ») is entirely invisible. The
       comment at `app/(app)/stats/_components/filters.tsx:83` knows the row "scrolls sideways rather
       than wrapping" and ships no fade, no partial chip, no hint — so a coach cannot discover that
       filtering by Tournoi is possible. `SortTabs` at `:137` only just fits and will clip « Présence »
-      on a 360 px phone
+      on a 360 px phone — *done 2026-12-02 (#304): a fade on the right edge says the strip scrolls*
 - [x] The Formation select truncates its own value mid-number — « Classique 1-3- » for « Classique
       1-3-2-1 » — in a 158 px grid column (`composition-editor.tsx:573`). A control showing half of
       something that looks like a score looks broken — *obsolete 2026-12-02: the composition editor has no Formation select since the formation is the team's (decision 239)*
-- [ ] Opponent names truncate to unidentifiable stubs in six of ten calendar rows: « À FC des
+- [x] Opponent names truncate to unidentifiable stubs in six of ten calendar rows: « À FC des
       Deux-P… », « À Stade de la C… », « Contre US des … ». The title is `block truncate` between a
       fixed date column and a shrink-0 score, leaving roughly 135 px
       (`app/(app)/calendrier/_components/event-row.tsx:66`). Two away trips to different clubs render
-      identically
-- [ ] « aujourd'hui » twice, 20 px apart, on the pinned card: the chip row says « Match · En cours ·
+      identically — *done 2026-12-02 (#304): titles on two lines*
+- [x] « aujourd'hui » twice, 20 px apart, on the pinned card: the chip row says « Match · En cours ·
       aujourd'hui » and the line under it « Aujourd'hui, 24/09/2026 à 17:41 ». `formatRelativeDays`
       and `formatWhen` both emit the relative word, and only for today and tomorrow — which is exactly
-      when the card is looked at
-- [ ] The goalkeeper's name chip overlaps the drawn goal: 1 px of clearance against the pitch box's
+      when the card is looked at — *done 2026-12-02 (#303, #304)*
+- [x] The goalkeeper's name chip overlaps the drawn goal: 1 px of clearance against the pitch box's
       bottom edge, because `PITCH_MARGIN` is ~10 px at this size and the disc's hanging chip is 16 px.
-      No other post has it
-- [ ] The white « Couleur secondaire » swatch is invisible in the light theme only — white fill and a
+      No other post has it — *done 2026-12-02 (#304): `MIN_MARKER_Y` in `Pitch.tsx`*
+- [-] The white « Couleur secondaire » swatch is invisible in the light theme only — white fill and a
       light-grey border on a white card reads as an unset box, where dark mode shows an unmistakable
       white block (`app/(app)/equipe/team-settings.tsx:115`). A white change strip is the common case
-      for an amateur side, and no hex text sits beside the swatch to fall back on
-- [ ] « Archiver » / « Réactiver » have no button chrome: `variant="ghost"` is fill-less and
+      for an amateur side, and no hex text sits beside the swatch to fall back on — *not a defect: checked 2026-12-02, the swatch has a border in the light theme*
+- [x] « Archiver » / « Réactiver » have no button chrome: `variant="ghost"` is fill-less and
       border-less at rest, and `hover:` never fires on a phone (decision 072), so the only control for
       the archive decision is indistinguishable from the grey prose either side of it, while
       « Renommer » right above is a bordered secondary button. It also omits `pending`, alone among the
-      card's four controls (`app/(app)/equipe/competition-manager.tsx:158`)
+      card's four controls (`app/(app)/equipe/competition-manager.tsx:158`) — *done 2026-12-02 (#304): real buttons with a pending state*
 - [x] A match whose kick-off is behind us but which nobody has declared over still asks the question
       that closed: « Ta réponse » on the match page says « Tu peux changer d'avis jusqu'au coup
       d'envoi » under a kick-off three weeks old, and the coach is still offered a « relancer » message
@@ -1366,13 +1375,13 @@ the reachable-turf finding below an **under**-statement on device rather than an
       mono, where the gap between two matches is no wider than the gap inside one score
       (`team-summary.tsx:141`). The same 10 px floor shows up across `/moi`'s stat captions; 11 px for
       a tab-bar label is iOS convention and is not the complaint — *done, verified 2026-12-02: `team-summary.tsx:127-141` prints each score under its own result badge*
-- [ ] *(The séance half is moot since decision 155.)* Two copy asymmetries between the roles, both showing someone a remedy they cannot apply: the
+- [x] *(The séance half is moot since decision 155.)* Two copy asymmetries between the roles, both showing someone a remedy they cannot apply: the
       player is told « Une saisie rétroactive les ferait apparaître » (`team-summary.tsx:93`), and only
       the player — not the coach who can act — is told that an unmarked séance counts in no attendance
       rate (`lib/calendar/labels.ts:237` against `attendance-list.tsx:91`). Also `/feuille`'s
       « Enregistrer la feuille » is the one non-full-width primary submit in the app, left ragged after
       2 000 px of scrolling, and a player is offered « Ouvrir le mode match » for a screen that then
-      tells him he may only watch
+      tells him he may only watch — *done 2026-12-02 (#304): both sentences depend on what the reader may do; `/feuille` is gone (decision 165)*
 - [x] *(Moot since decision 155: trainings were removed on 2026-10-09.)* A player's page for a past session is 450 px of blank that never answers his own question: it
       says « 11 présents sur 14 pointés » and never « Tu étais là »
       (`app/(app)/entrainements/[id]/page.tsx:163`), because the availability grid is empty on an old
@@ -1390,7 +1399,7 @@ the reachable-turf finding below an **under**-statement on device rather than an
       bracketed value because an arbitrary `pb-*` is emitted before `.safe-pb` and would silently lose
       the sum to a stray, while the named one is emitted after it. The other four `safe-*` users were
       swept and are clean: each is a lone longhand with no shorthand on the same property (decision 126)
-- [ ] `isUuid()` (`lib/player/validation.ts:23-25`) tests the lax regex at `:17`, while the actions
+- [-] `isUuid()` (`lib/player/validation.ts:23-25`) tests the lax regex at `:17`, while the actions
       validate the same ids with `z.uuid()`, which in Zod 4 enforces the RFC variant nibble — so a page
       can load for an id the action then silently rejects. Latent only: every real row is a
       `gen_random_uuid()` v4, which is exactly what hides it
@@ -1427,7 +1436,7 @@ the reachable-turf finding below an **under**-statement on device rather than an
 
 ### The audit tooling itself
 
-- [ ] `npm run audit:screens` has been capturing the same screen twice and nobody noticed: the four
+- [-] `npm run audit:screens` has been capturing the same screen twice and nobody noticed: the four
       `*-stats-coupe-buts.png` are **byte-identical** to `*-stats.png`. `scripts/audit-screens.ts:179`
       asks for `/stats?competition=cup&tri=buts`, but `competition` takes a competition **UUID** since
       decision 107 and `tri` takes the English keys `minutes|goals|assists|rating|attendance`, so both
@@ -1435,17 +1444,17 @@ the reachable-turf finding below an **under**-statement on device rather than an
       goals-sorted screen has therefore never been reviewed by anyone, and four of the hundred shots
       are dead weight. A regression from #97, and the script should fail rather than degrade when a
       query it hard-codes stops meaning anything
-- [ ] `tri=goals` is a half-French query parameter — a French key with English values — in a URL
+- [-] `tri=goals` is a half-French query parameter — a French key with English values — in a URL
       `app/(app)/stats/_components/filters.tsx:4-6` describes as shareable, i.e. user-facing, where the
       project forbids mixing the two languages
-- [ ] The viewport in `scripts/audit-screens.ts` is `390 × 844`, an iPhone 12/13/14. The owner's phone
+- [-] The viewport in `scripts/audit-screens.ts` is `390 × 844`, an iPhone 12/13/14. The owner's phone
       is an iPhone 16 — 393 × 852 at DPR 3 — and three pixels is exactly the margin a `w-[390px]`
       assumption hides in. The two probes added in this pass measure the right geometry; the audit
       script should take the viewport from one list of devices rather than a literal
-- [ ] `/match/nouveau/composition` answers HTTP 500 with React #441 in the console: `[id]` catches the
+- [x] `/match/nouveau/composition` answers HTTP 500 with React #441 in the console: `[id]` catches the
       literal `nouveau`, and a non-UUID id should be a 404. No link reaches it, which is why it has
-      survived
-- [ ] Neither the audit script nor the first probe ever opened the composition **editor** — the audit
+      survived — *done 2026-12-02 (#303): `getMatch` checks the uuid, so it is a 404*
+- [-] Neither the audit script nor the first probe ever opened the composition **editor** — the audit
       captures only its locked and empty states — which is why the worst defect in the app went
       unrecorded until a probe drove it. `scripts/probe-composition.mjs` now does, read-only, and it
       never submits: the screens past a save (the pending button, `state.error`, `minuteClash`,
@@ -1476,18 +1485,18 @@ Ordered by harm, which is not the order they are cheapest to fix.
       draft surviving a reload was designed as the substitute and **was not shipped either**, so nothing
       about offline changed: this slice stopped the losses that happen *online*, which were the ones
       destroying rows
-- [ ] **Slice 2 — one tap-acknowledgement token, applied everywhere.** `D2`: no `:active` rule exists in
+- [-] **Slice 2 — one tap-acknowledgement token, applied everywhere.** `D2`: no `:active` rule exists in
       the served stylesheet outside a `pointer-events` utility block, and in all 18 throttled samples the
       first thing that changes after a tap *is* the next screen. #114 is the first surface, not the last
       gap — « survivors, not coverage »
-- [ ] **Slice 3 — match sheet and composition editor.** `D3` (6 or 8 starters save silently and empty
+- [-] **Slice 3 — match sheet and composition editor.** `D3` (6 or 8 starters save silently and empty
       composition slots), `D14` (the editor opens with zero of seven slots tappable), `D15`, `D19`, `D20`,
       `D51`
-- [ ] **Slice 4 — guard the live match.** `D5` (« Fin du match » ends only the period, unconfirmed),
+- [-] **Slice 4 — guard the live match.** `D5` (« Fin du match » ends only the period, unconfirmed),
       `D6` (the scorer field is created 487 px below the button), `D18`, `D22`, `D34`, `D41`, `D52`
-- [ ] **Slice 5 — one rule for when availability is open.** `D9`, `D10`, `D11`, `D37` are four faces of
-      decision 121 meeting `isPast`: « finished » and « played » are different facts
-- [~] **Slice 6 — ratings**, mostly overtaken by decision 137 rather than worked through. `D13` is gone:
+- [-] **Slice 5 — one rule for when availability is open.** `D9`, `D10`, `D11`, `D37` are four faces of
+      decision 121 meeting `isPast`: « finished » and « played » are different facts — *moot: availability is gone (decision 156)*
+- [-] **Slice 6 — ratings**, mostly overtaken by decision 137 rather than worked through. `D13` is gone:
       only men with `minutes > 0` are in the list the badge describes. `D21` is gone: the unpublished
       panel is headlined « Les moyennes ne sont pas encore sorties » and no longer hardcodes
       « Note tes coéquipiers pour voir les notes » over a sentence contradicting it. `D7`'s first half is
@@ -1498,21 +1507,21 @@ Ordered by harm, which is not the order they are cheapest to fix.
       envoyées » warning the old flow at least printed went with the card counter, so there is now no
       warning at all. Same family as `D4`, and the outbox game mode has is still the answer nobody has
       written here
-- [ ] **Slice 7 — the way in.** `D16` (the invite link is never built), `D17`, `D30`, `D31`, `A6`, `A7`
-- [ ] **Slice 8 — roster and profiles.** `D8` (a coach can demote himself out of the app with one tap),
+- [-] **Slice 7 — the way in.** `D16` (the invite link is never built), `D17`, `D30`, `D31`, `A6`, `A7`
+- [-] **Slice 8 — roster and profiles.** `D8` (a coach can demote himself out of the app with one tap),
       `D29`, `D32`, `D33`, `D35`, `D36`, `D43`, `D44`, `D45`
-- [ ] **Slice 9 — errors, readability, copy.** `D24` (HTTP 500 on a malformed id), `D48` (the last
-      vouvoiement in the app), `D38`, `D39`, `D40`, `D42`, `D46`, `D49`, `D50`
-- [ ] **Slice 10 — amend « Verification ».** A test for a second submit after `revalidatePath`; a unit
+- [-] **Slice 9 — errors, readability, copy.** `D24` (HTTP 500 on a malformed id), `D48` (the last
+      vouvoiement in the app), `D38`, `D39`, `D40`, `D42`, `D46`, `D49`, `D50` — *`D24` and `D48` were done by 2026-12-02; the rest was dropped*
+- [-] **Slice 10 — amend « Verification ».** A test for a second submit after `revalidatePath`; a unit
       test asserting no second-person-plural imperative in the French strings; a `uuid` shape guard on
       every `[id]` route
-- [ ] **Eight absences**, roadmap rather than bugs: `A1` no way to change a password anywhere and no admin
+- [-] **Eight absences**, roadmap rather than bugs: `A1` no way to change a password anywhere and no admin
       reset — decide this one first · `A2` man of the match computed and never surfaced · `A5` « parti »
       unexplained · `A8` no « (toi) » in the leaderboards (`A3`, `A4`, `A6`, `A7` ride with the slices
-      above)
-- [ ] **Eleven questions for the owner** (`S1`–`S11`) are open and must not be answered by a developer.
+      above) — *dropped 2026-12-02; since then a coach can reset a teammate's password (decision 247). Changing one's own is still not offered*
+- [-] **Eleven questions for the owner** (`S1`–`S11`) are open and must not be answered by a developer.
       They are listed in the plan's amendment batch, unresolved and named as unresolved
-- [ ] **Owner-side cleanup, not a code task:** an orphaned `users` row for `auditg` and three matches
+- [-] **Owner-side cleanup, not a code task:** an orphaned `users` row for `auditg` and three matches
       named « UX Audit H »/« retro »/« retro 2 » on the preview database. Ids in the report's last
       section. The matches cannot be deleted through the UI and should not be — `deleteMatch` refuses once
       an event log exists, which is invariant 1 working
@@ -1870,7 +1879,7 @@ number with the pull request — it is the `iad1` → `lhr1` region pin, not #11
       `parseCompetitionId` has just validated against `getTeamCompetitions` (`:66`), and that validation
       is what drops an id naming a deleted or a foreign competition — parallelising them would mean
       trusting the id from the query string
-- [ ] **Two device-only suspicions, written down rather than acted on**, because neither can be settled
+- [-] **Two device-only suspicions, written down rather than acted on**, because neither can be settled
       from source and both are outside the four iOS suspects #111 cleared: iOS Safari's own bottom
       toolbar consuming the first tap under `viewportFit: "cover"` (`app/layout.tsx:27`) with a 56 px bar
       at `bottom-0`, and `html { overflow-x: hidden }` (`app/globals.css:249`) against a `fixed` bar. The
@@ -1884,7 +1893,7 @@ number with the pull request — it is the `iad1` → `lhr1` region pin, not #11
 
 ### The tooling this batch broke its nose on
 
-- [ ] **`npm run test:e2e` will silently test another session's code.** The port is
+- [-] **`npm run test:e2e` will silently test another session's code.** The port is
       `Number(process.env.E2E_PORT ?? 3000)` (`playwright.config.ts:25`) and the server is
       `reuseExistingServer: !process.env.CI` (`:80`), so a local run attaches to whatever is already
       answering on 3000 instead of starting the working tree's own dev server — and says nothing about
@@ -1912,7 +1921,7 @@ been confirmed with it; it has not itself been run on the device. The rule the r
 nothing is written up as fixed until it has been seen on the owner's phone — binds the instrument as much
 as the defects, so the only thing that can promote any box below is a reading from the iPhone 16.
 
-- [~] **The trace sink is built and has never been run on an iPhone.** `scripts/iphone-trace/capture.js`
+- [-] **The trace sink is built and has never been run on an iPhone.** `scripts/iphone-trace/capture.js`
       → `build-bookmarklet.mjs` → a `javascript:` URL in the gitignored `audit/`;
       `app/api/dev/trace/route.ts` behind `isTraceSinkEnabled` (`lib/dev/trace.ts`, 19 unit tests), which
       reads `VERCEL_ENV` and answers **404 on production**, indistinguishable from an absent route. The
@@ -1922,8 +1931,8 @@ as the defects, so the only thing that can promote any box below is a reading fr
       paste is the failure that looks like success — and on preview the route is public and
       unauthenticated by design, so anyone who knows the path can write bounded noise into the log stream
       (schema-validated, capped at 200 entries). Nothing of it is in the app's bundle, which is what keeps
-      decision 127's reasoning about the absent error digest true
-- [ ] **The two tab-bar suspicions above** — « Two device-only suspicions, written down rather than acted
+      decision 127's reasoning about the absent error digest true — *dropped 2026-12-02, and the sink is off on the VPS: it is enabled by `VERCEL_ENV`, which the VPS does not set (`deploy/env.keys`)*
+- [-] **The two tab-bar suspicions above** — « Two device-only suspicions, written down rather than acted
       on », under « A tap on the bottom tab bar is acknowledged » — are the first target, and the trace
       implements that item's own prescribed method rather than a new one: `elementFromPoint` at the centre
       of each of the four tabs (Calendrier · Équipe · Stats · Moi), once on install while Safari's bottom
@@ -1940,7 +1949,7 @@ as the defects, so the only thing that can promote any box below is a reading fr
       of these is in the log stream; what the trace adds is the browser half the server never sees. Open
       here only as a method note: the next crash reported from the phone starts with a trace, not with a
       re-read of the action — *done, verified 2026-12-02: a method note on a crash fixed by #125 (decision 129)*
-- [ ] **The audit's viewport is `390 × 844` and the owner's phone is `393 × 852` at DPR 3** — the item
+- [-] **The audit's viewport is `390 × 844` and the owner's phone is `393 × 852` at DPR 3** — the item
       under « The audit tooling itself ». The trace's device block records the user agent, DPR, `screen`,
       `innerWidth`/`innerHeight`, the visual viewport, the theme as `<html>` actually carries it, whether
       it is running installed to the home screen, and the **resolved** `env(safe-area-inset-bottom)` in
@@ -1973,7 +1982,7 @@ browser could not be told to drop it. Decision **143** has the full account.
       that would have caught the outage: a forged cookie, a visit to `/`, and an assertion that the
       itinerary is **at most four navigations** — a loop being a property of the whole chain, which
       only a browser walks. Confirmed non-vacuous by reverting the fix and watching it fail
-- [ ] **Nothing prunes sessions on a schedule, and `pruneExpiredSessions()` has no caller.** It is
+- [-] **Nothing prunes sessions on a schedule, and `pruneExpiredSessions()` has no caller.** It is
       the function whose routine use produces this state, and it is currently dead code — so the
       path above is reached today by a restore or a rebuilt database rather than by housekeeping. Left
       open deliberately: wiring a pruner is a separate decision about where periodic work runs on
@@ -2024,7 +2033,7 @@ browser could not be told to drop it. Decision **143** has the full account.
 - [x] **`/stats`: the squad is a table** (decision **178**). `Joueur | Min | Buts | Passes | Note`, the
       column headers are the `?tri=` links with `aria-sort` and a ↓, fits 390 px; roles and discipline
       left to the profile. `happy-path.spec.ts` walks the fold and a header sort
-- [ ] **Open for the owner**: whether « Le moins de buts encaissés » should require a minimum of minutes
+- [-] **Open for the owner**: whether « Le moins de buts encaissés » should require a minimum of minutes
       — today a man with 1 goal in 60′ heads the card over 8 in 324′, which is the real figure
 
 ## The three paper sheets become the event logs — 2026-10-12
@@ -2299,7 +2308,7 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
       old app**, so his hash was left as production's own rather than invented. They reached production
       with the 2026-10-12 restore from preview (decision **201**), not by running the script there —
       it refuses the production endpoint by name, and must keep doing so
-- [ ] **Delete the bcrypt branch when nothing needs it.** `select count(*) from users where
+- [-] **Delete the bcrypt branch when nothing needs it.** `select count(*) from users where
       password_hash like '$2%'` on production is the whole test; when it answers zero, the branch,
       `@node-rs/bcrypt` and the `needsUpgrade` field all go and `verifyPassword` is a boolean again.
       **It answers 14 as of 2026-10-13** — was 15; `leo` has signed in with the password he knew from
@@ -2324,7 +2333,7 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
       **$1862.75** across 8 sessions — $9.22 per commit, $84.67 per day — and the script now finds the
       transcripts from the home directory rather than a hard-coded `/home/bgonzva`, which on macOS
       would have printed $0.00
-- [ ] **One macOS session, `1a3e8cd8` (2026-10-09 → 10-13), records `totalCostUSD: 0`** across 149
+- [-] **One macOS session, `1a3e8cd8` (2026-10-09 → 10-13), records `totalCostUSD: 0`** across 149
       Opus 5.5 messages, so the total is a floor by its worth. Ran through a regional model id, which
       is the likely cause and is not verified. The script deliberately does not estimate it
 - [x] **Verify Neon's plan, and write it in `docs/COST.md` with the date.** It is the one
@@ -2371,7 +2380,7 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
       disagree about one man's own rate. A man who only ever kept goal has no denominator and is off
       both boards, which is 197's own « a rate over no time is not a figure » applied to the narrower
       population; unreachable in today's data, tested anyway
-- [ ] **Attribute a goal or a pass to the spell it happened in.** The denominator now excludes the
+- [-] **Attribute a goal or a pass to the spell it happened in.** The denominator now excludes the
       time in goal but the **numerator does not**: `match_player_stats` holds `goals`, `assists` and
       `gk_minutes`, never « a pass given while in goal », so Lucas's assist on the 4th minute against
       Atletico — given while he was the goalkeeper for that whole match — is divided by the outfield
@@ -2438,12 +2447,12 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
       all stand. The **notes** seven keeps its algorithm and **is never asked of the model** — it was
       still being sent after the ratings were withheld from the prompt, which is a bug fixed in the
       same pass. **1593** tests, up from 1581
-- [ ] **The owner adds credit to his OpenRouter account.** `OPENROUTER_API_KEY` is set in Vercel on
+- [-] **The owner adds credit to his OpenRouter account.** `OPENROUTER_API_KEY` is set in Vercel on
       Preview and Production — that part is **done** — but Flash Lite is a paid model, so **without
       credit every call returns 402**, the request takes the fallback path and the screen silently
       serves the algorithm's seven for ever. $10 covers roughly 24 000 taps. His to do: a session
-      cannot top up an account
-- [ ] **Compare the model's seven against the algorithm's on the same selection, before anything is
+      cannot top up an account — *dropped 2026-12-02. The key's name is `PROD_OPENROUTER_API_KEY` since the move to the VPS; without it the algorithm answers*
+- [-] **Compare the model's seven against the algorithm's on the same selection, before anything is
       deleted.** Against a stated criterion the algorithm is an **exact optimum** — a bitmask DP — so
       with no context typed the model should be **worse** on « offensive » and no better elsewhere,
       and the whole gain is reasoning over what the owner types. The database holds almost no prose to
@@ -2451,7 +2460,7 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
       `injuries` has one, availability went in S3) so his typed context is the only new information in
       the system. That makes the comparison the thing that says whether this feature earns its place.
       **Not started**, and the algorithm stays in the tree until it is done
-- [ ] **The algorithmic fallback has no guard against a thin record.** Measured, not assumed: eight
+- [-] **The algorithmic fallback has no guard against a thin record.** Measured, not assumed: eight
       team goals in five minutes is 96 per 60 and **10.7** once shrunk, against **5.8** for 60 goals in
       600 minutes — `PRIOR_STRENGTH_CLAMP` leaves a very short record roughly **8 %** weight and 8 % of
       96 wins. A *plausible* thin record does lose (2 goals in 5′ lands at 3.9 behind 5.3); only the
@@ -2541,7 +2550,7 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
       nobody on production can log in with an address. Note the one exception that will survive it:
       **`potter`'s password was deliberately not imported** (decision 200), so the owner's address
       identifies his account but the password behind it is his 7orteils one — *done, verified 2026-12-02: production's dry run read « 16 déjà en base » on 2026-10-21 (`docs/SESSIONS.md`, decision 210)*
-- [ ] **The join form and `/moi` have no e-mail field, so a new member is username-only.** The
+- [-] **The join form and `/moi` have no e-mail field, so a new member is username-only.** The
       feature covers the sixteen who were imported and **decays as the squad changes**. The owner's
       explicit scope choice, confirmed when asked. Whoever picks it up: an address on the join form is
       not the same question as « mot de passe oublié », which stays **shut** — that needs a sender, a
@@ -2619,7 +2628,7 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
       three players because the reducer subtracts the `PAUSE` intervals in `clock_ms`. The check worth
       keeping: the site deduces who was on the pitch for each conceded goal from the substitutions
       alone, and **all four sets match production**, so conceded-while-on agrees on all ten men
-- [ ] **`npm run lint` is unusable locally: 622 errors, none from this repository.** They come from
+- [-] **`npm run lint` is unusable locally: 622 errors, none from this repository.** They come from
       leftover `.claude/worktrees/*` checkouts, which `.git/info/exclude` hides from git and nothing
       hides from eslint. CI is unaffected — it has no worktrees — so this is a local-only defect, but
       a run whose output is 9 650 problems long is a run nobody reads, and it will hide a real error.
@@ -2698,7 +2707,7 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
       yet. The trigger ordering and the exact column names are therefore **inferred from the deployed
       client, not verified against the database**. Add the two secrets, run `push-match` as a dry run,
       and read the output before ticking `commit` the first time — *done, verified 2026-12-02: `old-app.yml` has run against production through the SSH tunnel (decision 243)*
-- [ ] **`push-match` describes a substitution as one man for one man, and a group change is not that.**
+- [-] **`push-match` describes a substitution as one man for one man, and a group change is not that.**
       When a minute takes three off and brings three on, the pairing is by first position and then
       arbitrary; when the counts differ, the surplus is dropped and the run says so on stderr. Our own
       log is a pitch snapshot and theirs is a list of exchanges, so something is lost in every group
@@ -2745,7 +2754,7 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
       Walked in a browser at 390 px: goal at 6′ → first half ends at 30′; change at 50′ → final whistle
       at 60′; goal at 30+2 → first half at 30’+2 and the second half shifted two minutes, every label
       unchanged, starters credited 62′
-- [ ] **A struck-through moved line reads a minute it never had.** After a frame move the annulled
+- [-] **A struck-through moved line reads a minute it never had.** After a frame move the annulled
       original is labelled against the period's *new* kick-off, so a change entered at 50′ shows
       « Changement annulé 48’ » beside its copy at 50′. The reducer labels voided lines with the current
       frame; it would need the frame as it stood before the move. Cosmetic, but it is a screen saying
@@ -2760,14 +2769,14 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
       while he is off the match — one shared rule, `lib/rating/eligibility.ts`, read by the match's
       results and by the season stats — and come back if he is added again. The ratings sync skips such
       a note individually and never copies a hidden one
-- [ ] **The red « X est hors feuille » warning on the pitch sheet doubles decision 226's sentence.**
+- [x] **The red « X est hors feuille » warning on the pitch sheet doubles decision 226's sentence.**
       `terrainFlagFr` is game mode's warning and the pitch sheet is shared, so after a match an
       off-sheet player is drawn as unavailable *and* announced as being added. Both are true; one
-      should go in the post-match context
-- [ ] **« Qui a joué à sa place ? » offers men who were on the pitch the whole time**, who are then
+      should go in the post-match context — *done 2026-12-02 (#304): `offSheetIsAnnounced` in `lib/match/terrain.ts`*
+- [-] **« Qui a joué à sa place ? » offers men who were on the pitch the whole time**, who are then
       refused at the confirmation. Filtering them out would need the spells of every candidate against
       the removed player's — cheap, not done
-- [ ] **An annulled starting composition reads « Changement » in the déroulé**, struck through, because
+- [-] **An annulled starting composition reads « Changement » in the déroulé**, struck through, because
       a voided `LINEUP_APPLIED` is never the start (decisions 223, 226). Cosmetic
 - [x] **Desktop, slice A: the pitch has three sizes** — 2026-11-18. Decision **227**. The same pitch was
       398 px tall on one screen and 1053 px on another; a `fit` prop (`hero` / `card` / `thumb`, `md:`
@@ -2835,7 +2844,7 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
       `old-app.yml` reads the repository variable `OLD_APP_TEAM_SLUG` (set by the owner, 2026-11-30).
 - [x] **S4 — isolation end to end** (decision 237): two fixture teams; B's coach gets the 404 page on
       every screen of A's match and a 403 from the event API; A's coach cannot name B's player.
-- [ ] The « Mode administrateur » banner is not shown in game mode (`app/(jeu)` has its own layout).
+- [-] The « Mode administrateur » banner is not shown in game mode (`app/(jeu)` has its own layout).
 - [x] **Release.** The info-radarlocal jobs run the latest tag's code: until a release carries #283
       they read every team, so no second team in production before it. — *done, verified 2026-12-02: #283 shipped in v1.7.0 (`docs/SESSIONS.md` 2026-11-30); the latest tag is v1.8.2*
 
@@ -2849,8 +2858,8 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
 - [x] Looked at on a 3-2-1, 390 px: the Formation card (light, dark), the composition editor, the wishes
       picker as coach and as player side by side, game mode before the kick-off, the équipe type on the
       demo season.
-- [ ] Not looked at on a 3-2-1: a finished match's recap and retro screens, and game mode after a
-      substitution onto a « Latéral ».
+- [-] Not looked at on a 3-2-1: a finished match's recap and retro screens, and game mode after a
+      substitution onto a « Latéral ». — *checked 2026-12-02 and left: no match had been played on a 3-2-1*
 
 ## On the VPS — 2026-12-02
 
@@ -2869,13 +2878,14 @@ transcription) and `backlogs/matches-1-3-blocks.json` (the same blocks, machine-
 - [x] Backups of the VPS production by vps-infra, nightly, first one 2026-12-02 10:36 UTC (decision 243).
 - [x] `old-app.yml` through an SSH tunnel to `pg-shared` (decision 243).
 - [x] Clean-up: Vercel secrets, `vercel.json`, `@vercel/analytics` / Speed Insights, the Neon secrets.
-- [ ] Optional, the owner's call: the monthly restore test on the VPS (a private age key there).
+- [-] Optional, the owner's call: the monthly restore test on the VPS (a private age key there). — *dropped 2026-12-02 with the triage's other questions; the test stays available to the owner (decision 243)*
 
 ## Open backlog, triaged — 2026-12-02 · closed the same day
 
 The owner kept the first five bugs and the polish, and **dropped everything else** (« the rest you can
 drop »): the other bugs, the gaps, the engineering items and the open questions of the triage are no longer
-tracked here. The unchecked lines above stay as history; this section is the state.
+tracked here. The lines above stay as history, marked `[-]` since 2026-12-25 (they were still unchecked
+until then, which read as 77 open items); this section is the state.
 
 **Fixed (each reproduced on the local demo season first, then checked on screen):**
 
@@ -2911,7 +2921,7 @@ tracked here. The unchecked lines above stay as history; this section is the sta
 - [x] `/championnat/equipe/[name]`: his season, « Contre nous » (app, FSGT, archives), his past seasons.
 - [x] « L'adversaire » on a match page; links from `/stats` and the calendar.
 - [x] The coach links the team in « Championnat FSGT » on `/equipe` (decision 245, migration 0019).
-- [ ] Production: link 7orteils (e=14933, g=7870) and run **fsgt-archives** once with « commit ».
+- [x] Production: link 7orteils (e=14933, g=7870) and run **fsgt-archives** once with « commit ». — *done 2026-12-09, see « Backlog 7 » below: linked, and 7,419 matches imported*
 
 ## Backlog 7 — the FSGT tab, the team page, local validation — 2026-12-09
 
@@ -2929,9 +2939,10 @@ tracked here. The unchecked lines above stay as history; this section is the sta
 
 - [x] « Réinitialiser le mot de passe » on a teammate's profile, coach only, never on himself, never for the
       super admin or an account shared with another team (decision 247; `e2e/password-reset.spec.ts`).
+
 ## Comments on notes — 2026-12-10
 
 - [x] « Commentaires sur les notes » in « Réglages de l'équipe », off by default; a comment of up to 280
-      characters per note, read by its author and the coach only (decision 248, migration 0020).
+      characters per note (decision 248, migration 0020).
 - [x] Once the means are out, the whole team reads the comments and who wrote them, never the score
       (decision 249).

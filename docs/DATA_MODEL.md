@@ -153,7 +153,7 @@ alongside the id (`competitionLabel`), so a rename propagates to the calendar, t
 `/stats` with nothing to invalidate.
 
 ### ~~`match_availability`~~
-Dropped by migration `0012`, together with the `availability_status` enum (decision 156, 2026-10-09):
+Dropped by migration `0013`, together with the `availability_status` enum (decision 156, 2026-10-09):
 players no longer declare whether they are available, and the coach no longer chases answers.
 
 ### `match_squad`
@@ -168,7 +168,7 @@ planned change. The retro entry (`lib/retro/actions.ts`) still writes starters a
 ### ~~`trainings`, `training_availability`, `training_attendance`~~
 Dropped by migration `0011` (decision 155, 2026-10-09): the team no longer manages trainings in the
 app. The `availability_status` enum they shared with `match_availability` went with the latter in
-`0012` (decision 156).
+`0013` (decision 156).
 
 ### `injuries`
 `id`, `team_member_id`, `started_on`, `expected_return_on`, `note`, `declared_by`, `resolved_on`.
@@ -285,6 +285,12 @@ position.
 filled from the log in the same deploy.
 
 ## Ratings
+
+### `seven_suggestions` — a cache of the model's sevens (decision 204)
+`team_id`, `kind`, `competition_id` (null means every competition), `fingerprint`, `context` (what was
+typed), `slots`, `reasons`, `summary_fr`, `model`, `created_at`. Unique on `(team_id, fingerprint)`: the
+fingerprint hashes the candidate figures, the kind, the competition and the context, so a row is reused only
+while all four are unchanged. It may be emptied at any time without loss.
 
 ### `ratings`
 `id`, `match_id`, `rater_member_id`, `rated_member_id`, `score` (`numeric(3,1)`, 0–10 with one

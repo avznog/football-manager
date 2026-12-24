@@ -73,12 +73,14 @@ requests, 108 230 lines across `.ts`/`.tsx`/`.sql`/`.css`/`.md`). The repository
 2026-09-22 and its first commit landed on 2026-09-23, so everything below covers the **thirty-seven
 days** the script counts.
 
-**The headline, and read the next sentence with it: $2214.17.** That is the cost of the model tokens
-this project consumed, **at API list prices, on both machines** — $1684.24 on the Linux one
+**The headline, and read the next sentence with it: $2789.93.** That is the sum of the table below: the
+model tokens this project consumed, **at API list prices, on both machines**, $2260.00 on the Linux one
 (`/home/bgonzva`) and $529.93 on the macOS one (`/Users/benjamingonzva`), each measured by running
-`node scripts/cost.mjs` there. It is not an invoice, nobody necessarily paid it, it is still a floor
-(one macOS session reports $0, see below), and the sections after the table are not footnotes — they
-are the difference between this figure and what left anyone's bank account.
+`node scripts/cost.mjs` there. The rows do not share a date: `7054d16c` was read on 2026-12-03, the other
+Linux rows on 2026-10-28 and the macOS ones on 2026-10-14, and nothing after those dates is in it. It is
+not an invoice, nobody necessarily paid it, it is still a floor (one macOS session reports $0, see below),
+and the sections after the table are not footnotes — they are the difference between this figure and what
+left anyone's bank account.
 
 **This file is re-measured every session** (decision 202, issue #232): `node scripts/cost.mjs` prints
 every figure in it. It is a snapshot, and the measurement is a command precisely because a snapshot
@@ -101,9 +103,9 @@ rots.
 | `1a3e8cd8` | macOS | the main checkout, 2026-10-09 → 2026-10-13 | 0.00 — **reported, not real** |
 | **total** | | **9 sessions** | **2789.93** |
 
-The Linux machine is **$1684.24 (76 %)** and the macOS machine **$529.93 (24 %)**. The macOS rows are
-the 2026-10-14 run there and are carried unchanged: this refresh ran on the Linux machine, which can
-only ever measure its own.
+The Linux machine is **$2260.00 (81 %)** and the macOS machine **$529.93 (19 %)**. The macOS rows are
+the 2026-10-14 run there and are carried unchanged: every refresh since ran on the Linux machine, which
+can only ever measure its own.
 
 **`1a3e8cd8` is the one figure in the table that is wrong, and it is wrong low.** Both of its
 `cost-state` records say `totalCostUSD: 0` with `hasUnknownModelCost: false`, yet its transcript holds
@@ -116,12 +118,13 @@ floor by that session's worth, which its token counts put at a small fraction of
 
 The session that wrote this refresh is `7054d16c`, which *is* in the table, so its own row is the one
 figure here that is stale by a few minutes: a session's `cost-state` is flushed as it goes, and the
-work of writing this paragraph is not in the $1297.08 above it. Previous refreshes were written by a
+work of writing an entry is never in the figure beside it. Previous refreshes were written by a
 session with no record at all yet (`b90dfd89`, macOS, 2026-10-14, absent from the table for that
 reason); a long-lived session merely under-reports its tail instead.
 
 Divided by what it bought, which is the only form of this number that is any use when deciding
-whether to spend more:
+whether to spend more. **These four are the 2026-10-28 reading, on that day's total of $2214.17**; they
+have not been recomputed since, because the rows above no longer share a date:
 
 - **$9.75 per commit** (227) — the Linux machine alone was $7.42
 - **$10.02 per merged pull request** (221)
@@ -255,7 +258,7 @@ printed **$0.00** with every appearance of a measurement.
 | cache read | 2 291 131 026 | 638 846 352 | 2 929 977 378 |
 | input, uncached | 22 902 | 12 432 | 35 334 |
 
-The **Linux column is today's run**, all four rows. The **macOS column is the 2026-10-14
+The **Linux column is an October 2026 run**, all four rows, and has not been refreshed since. The **macOS column is the 2026-10-14
 measurement**, carried over and not re-derived, because only the machine the script runs on can be
 measured.
 
@@ -294,56 +297,59 @@ records exist only on that machine, and the script can only ever print **its own
 Both known machines are now in the table — the macOS one was added on 2026-10-14 by running the
 script there. **A refresh from one machine must keep the other machine's last figure** and say how
 old it is, rather than drop it: replacing the whole table with one machine's output would quietly
-take $529.93 or $1684.24 off the headline. If a third machine ever works here, it is absent until it
+take $529.93 or $2260.00 off the headline. If a third machine ever works here, it is absent until it
 runs the script.
 
 ### 2. A subscription is not a bill
 
 `totalCostUSD` is computed from token counts at **API list prices**. If the work was done under a
 Claude subscription rather than API billing, that money was never charged — the real outlay was the
-subscription fee for the period, and $2214.17 is then better read as *what this project would have
+subscription fee for the period, and $2789.93 is then better read as *what this project would have
 cost at list prices*, which is a useful number for a different question (is this worth automating,
 what would it cost someone else) and the wrong one for « what did I spend ».
 
 **This file cannot tell which case applies**, because the transcript records the computed cost either
-way. Check the billing mode, and if it is a subscription, the honest total for the thirty-seven days is
-the pro-rated fee.
+way. Check the billing mode, and if it is a subscription, the honest total is
+the pro-rated fee for the period.
 
 ### 3. Time
 
-Nobody's hours are in here, on either side. Thirty-seven days of review, phone testing and decisions is
-the largest uncosted input to the project and the one this file is least able to measure.
+No hour is priced here, on either side. The hours Claude Code's transcripts can see are in « Time spent,
+per machine » above; reviewing on a phone, testing beside a pitch and deciding are not, and they are the
+input this file is least able to measure.
 
 ---
 
-## Infrastructure — measured, and it is zero
+## Infrastructure — on the owner's VPS since 2026-12-02
 
-Three of the four are verified, and the verification matters more than the result, because « we are
-on the free tier » is exactly the kind of claim that is true until a usage threshold moves.
+Rewritten 2026-12-25, after the move off Vercel and Neon (decisions 241 to 243). **« Owner to fill in »
+means nobody has written the figure down anywhere in this repository**: no session can read these bills, and
+an invented number would be worse than a blank.
 
-- **Vercel: $0.** The account's plan is `hobby`, status `active` —
-  `vercel api /v2/user` → `billing.plan`. Both deployments this project has (production
-  `7orteils.bgonzva.fr`, preview `dev.7orteils.bgonzva.fr`) run inside it. Two consequences already
-  recorded elsewhere in `docs/` follow from the plan rather than from a choice: Skew Protection is
-  Pro-and-above and therefore unavailable (decision 127), and the `?dpl=` cache-buster is all a
-  `deploymentId` buys here (`docs/SESSIONS.md`).
-- **GitHub Actions: $0.** `avznog/football-manager` is **public** (`gh repo view --json visibility`),
-  and standard runners are free for public repositories with no minute cap. The usage keeps growing:
-  **516 workflow runs** (492 a day ago, 462 six days ago), averaging 206 s of wall clock over a sample
-  of 100 completed runs, so roughly **1 772 minutes** (was ~1 607). Worth writing down because the
-  number is the bill the day the repository is made private — about 1 772 minutes against a
-  2 000-minute monthly allowance, which is **88 %** of it, and ~$0.008/minute beyond. The two
-  `workflow_dispatch` jobs of decision 216 only add to this when somebody presses the button.
-- **Neon: still unverified, and the reason is the same one as last time.** Two databases are in play
-  (preview and production) and the free tier plausibly covers both, but **this file will not assert
-  it**. This session holds the *database* connection strings and **no Neon API key**, and a Postgres
-  password cannot read an account's plan: the gap is not a thing nobody got round to, it is a
-  credential nobody has. Check it in the Neon console; if it is the free tier, say so here with the
-  date.
-- **The domain: shared, and not this project's alone.** `7orteils.bgonzva.fr` and
-  `dev.7orteils.bgonzva.fr` are subdomains of `bgonzva.fr`, which also serves the `portfolio`
-  project. The registration is a real cost and attributing all of it here would be wrong; attributing
-  none of it is the convention this file adopts, stated so that the next reader knows it is a choice.
+| Item | What it is | Cost |
+|---|---|---|
+| The OVH VPS | runs production, dev and the shared Postgres and Caddy. **Shared**: `vps-infra` owns it and lawyer-crm runs on it too | **Owner to fill in**: the monthly price, and the share to count here |
+| GitHub Actions | checks, image builds, rollouts, the manual jobs | **$0**: standard runners are free for a public repository |
+| GitHub Container Registry | the app and migrate images | *not verified*: free if the packages are public, which this session could not read |
+| Google Drive | the nightly encrypted backups (decision 243); the first was 168 kB | **Owner to fill in**: $0 if it fits in storage he already has |
+| OpenRouter | the model behind the « équipe type », pay per call | **Owner to fill in**: nothing if `PROD_OPENROUTER_API_KEY` is still unset, as it was on 2026-12-02 |
+| The domain | `bgonzva.fr`, at Gandi, shared with his other projects | **Owner to fill in**: attributed here at zero by convention |
+| TLS certificates | Let's Encrypt, through Caddy | $0 |
+| The FSGT's site | read without an account, at most once per page per 12 h | $0 |
+
+**GitHub Actions, measured 2026-12-25** by `scripts/cost.mjs`: **706 workflow runs**, averaging about 215 s,
+so roughly **2 530 minutes** since the project began (516 runs and ~1 772 minutes on 2026-10-28). The
+repository is still public, checked the same day. If it were made private, those minutes would count against
+the account's monthly allowance.
+
+### Retired: Vercel and Neon, until 2026-12-02
+
+- **Vercel was $0**, on the `hobby` plan, read from its API in October. The project is paused.
+- **Neon's plan was never verified**: that needed an API key no session had. It still holds a frozen copy of
+  the data as of the switch. **Owner to confirm** that it bills nothing, or delete it.
+
+`scripts/cost.mjs` still prints a « Vercel plan » line and a note about Neon's plan. Both describe the old
+hosting; ignore them.
 
 ---
 

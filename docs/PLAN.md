@@ -1,5 +1,11 @@
 # Football Manager — plan de conception
 
+> **Status, 2026-12-25.** The rework below shipped in full (S1 to S13, October 2026) and the app is at
+> **1.10.0**. This file is the design as it was approved and is not updated for each slice: it still names
+> Vercel and Neon (the VPS since 2026-12-02, decision 242), one formation (four since decision 239), and
+> `v1.0.0-beta.10` with no production tag. For the present, read `docs/PROJECT.md`, `docs/DEPLOY.md` and
+> `docs/ROADMAP.md`; `docs/DECISIONS.md` wins over this text.
+
 ## Rework from the cahier des charges — 2026-10-09
 
 **This section is the current plan; everything below it is the original design, kept because it
