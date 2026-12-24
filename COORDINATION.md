@@ -11,258 +11,41 @@ contents change, and the version you remember from an hour ago may be stale.
 
 ## NOW
 
-**2026-10-02.** **This section is rewritten in place on every push; everything from `## Log` down is
-appended to and never edited.** Those are the two halves of the protocol, and they are not
-interchangeable: this section says what is *true now*, the Log says what *happened*. So when you change
-a fact here you still leave a dated line in your own Log lane.
+**2026-12-25.** **This section is rewritten in place; everything from `## Log` down is appended to and
+never edited.** This section says what is *true now*, the Log says what *happened*, so a fact changed here
+still leaves a dated line in your own Log lane. Keep it to these labelled lines, and short: the version
+this replaced had grown to 270 lines of October blocks, each correcting the one under it (it is in git, at
+`30ded8d`).
 
-**2026-10-13 — read this block first. It is the newest, and where the blocks below disagree with it
-they are stale.**
-
-- **Production is live and in real use, since 2026-10-12.** The owner signs in at
-  `7orteils.bgonzva.fr`, his teammates sign in behind him, and the Atletico supporters de Nice match
-  is played the evening of 13/10. **Production is therefore the authoritative copy of the season and
-  preview is not.**
-- **Never restore preview over production. Ever again** (decision **201**). The data direction is
-  one-way, **production → preview**, and a restore the other way would now destroy recorded football
-  that exists nowhere else. The 2026-10-12 swap was a one-off that carried the rebuilt first three
-  matches, the 342 real ratings and the inherited bcrypt hashes into production, and it is **spent**.
-  If you want real data: restore production into preview or into a local database, work there, and
-  carry the result back as a reviewed artefact the way `db/snapshots/matches-1-3-rebuilt.sql` was —
-  never by overwriting. `scripts/rebuild-matches.mts`, `scripts/assign-positions-from-play.mts` and
-  `scripts/import-passwords.mts` all refuse the production endpoint by name; that is the protection
-  now, not a precaution.
-- **The shipped tag is `v1.0.1`**, hand-cut on `4c0dd85` (the squash of #230, decision 200 — a
-  password from the old app works and becomes argon2 on first use). `release.yml` ran green end to
-  end. **No migration in it**: production is at **15** migration rows, through `0014`, which is the
-  committed head — so the « production is still at 11 » line further down is stale.
-- **Three operational facts if you touch a deployed database.** Neon now serves PostgreSQL **18.6**,
-  so `pg_dump`/`pg_restore` must be **18** — a 17.3 client refuses with « aborting because of server
-  version mismatch »; a `postgres:18` Docker container is the cheap answer. `pg_restore --schema=X`
-  filters out its own `CREATE SCHEMA X`, so create the schema by hand first. And still: direct
-  endpoint only, never `-pooler`, then terminate the backends and re-check `search_path` **on the
-  pooled host** before believing the app is up.
-
-**2026-10-09, evening — read this block first; the lines under it predate the rework and are stale
-where they disagree.**
-
-- **The owner's second backlog (`backlogs/backlog2.md`) has landed**: #189 (the positions picker is the
-  1-2-3-1, twin DC and AIL linked, decision 173), #190 (Mode match leads the match page; a change from
-  a tapped player asks only who comes in, 174–175), #191 (`/stats`: five per list plus « Tout
-  afficher », raw conceded rates, the squad as a table, 176–178). No migration. `docs/ROADMAP.md`
-  `## M9` holds them, and one open item for the owner (a minimum of minutes on the raw rate cards).
-- **CI's end-to-end job could not pull `postgres:17`** on 2026-10-09 (the owner's Docker Hub limit),
-  so #189–#191 were merged on a local Playwright run. **That is resolved and the note that the preview
-  does not carry them is wrong**: the #192 push ran green at 21:36 and its `deploy preview` deployed
-  `874d475`, which contains all three. Every `main` run since has been green. Switching to the
-  `public.ecr.aws/docker/library/postgres:17` mirror was offered and not chosen; it stays the owner's.
-- **The preview database is now a copy of production** (2026-10-12, at the owner's request, so he can
-  test against real data). What preview held — the demo season « AS Dimanche » — is in
-  `db/snapshots/preview-20261012.sql`, **redacted**: no password hashes, no `sessions` rows, because
-  this repository is public. `db/snapshots/README.md` has the rule. So **preview now shows « Les 7
-  orteils de la main », and the old preview logins are gone**; its users are production's.
-- **Never dump, restore or migrate through Neon's `-pooler` host. Use the direct endpoint.** Line 16
-  of every `pg_dump` is `SELECT pg_catalog.set_config('search_path', '', false)`. It is session-scoped,
-  the pooler lends that server connection to the next client, and **the whole app then 500s**: Drizzle
-  does **not** qualify a table in the default schema, so `select … from "users"` resolves against an
-  empty `search_path` and Postgres answers `relation "users" does not exist`. That is not a theory —
-  it is what the preview did on 2026-10-12 until it was fixed, and the Vercel runtime log named it.
-  An earlier version of this line claimed the app was unaffected « because Drizzle qualifies every
-  table with its schema ». **That is wrong**, and it was wrong in the direction that matters.
-- **If it happens anyway, the recovery** is to connect on the **direct** endpoint and
-  `select pg_terminate_backend(pid) from pg_stat_activity where usename = 'neondb_owner' and pid <>
-  pg_backend_pid();`. The pooler then opens fresh server connections with the normal
-  `"$user", public`. Confirm with `show search_path` **on the pooled host** a few times before
-  believing it; one poisoned connection can survive a first check and fail a page minutes later.
-- Preview is at **15 migration rows** (through `0014`) with `db:refreeze` run; production is still at
-  **11** (through `0010`).
-- **The preview was walked end to end on 2026-10-12 after the swap** — both roles, every main screen,
-  no 5xx — so the swap is verified, not assumed. `/saisie` and `/composition` are a 404 for a player,
-  as decision 026 intends.
-- **The three matches are rebuilt on preview, and production can have it without redoing the work.**
-  `db/snapshots/matches-1-3-rebuilt.sql` is the reviewed result — the three event logs, their caches,
-  the sheets and the 29 derived preferred positions — ready to apply. **Its precondition is migration
-  `0014`**, so it goes *after* the next tag has run `0011`–`0014` and `db:refreeze`. Rehearsed on a
-  local restore of production: the result is byte-identical to preview across seven fingerprints.
-  `scripts/rebuild-matches.mts` and `scripts/assign-positions-from-play.mts` are the other route, and
-  both refuse production by name on purpose — running either there is the owner's deliberate act.
-- **CLOSED, and do not re-propose it: the owner will not rotate the super admin's password.** He was
-  told what it costs — the account is a coach of the team, it can read and rewrite every team in the
-  instance, and the app is on a public URL — and decided on **2026-10-12** not to. Issue #208 is closed
-  « not planned ». This is the same kind of standing answer as decision 132's three closed proposals:
-  raising it again is not diligence, it is nagging. The password itself is deliberately written
-  nowhere in this repository, which is public.
-- **The cahier des charges rework has landed in full.** All thirteen slices, S1–S13 (#174–#186), are
-  merged on `main` and deployed to the **preview**. Every issue #160–#172 is closed, and the Project
-  « Football-manager » (`gh project view 5 --owner avznog`) holds every merged pull request and every
-  slice as *Done*, dated. The plan is the top section of `docs/PLAN.md`; `## M8` in the roadmap is
-  fully ticked.
-- **Production is still `v1.0.0-beta.10` and no tag is cut** (decision 146). The next tag takes four
-  migrations in one go — `0011` (trainings dropped), `0012` (one formation, `AIL`, wishes mapped),
-  `0013` (availability dropped), `0014` (goals while on, per-position minutes) — then `db:refreeze`,
-  which `release.yml` now runs after `db:migrate`. All four were applied in sequence on a fresh clone of
-  the production restore before merging. `package.json` still says `1.0.0-beta.10`; the bump goes with
-  the owner's decision to ship.
-- **Questions put to the owner in the pull requests, unanswered**:
-  - #178: should the two winger rows say left/right?
-  - #180: is « Pas son poste » the right word, and should a player see his own positions?
-  - #186: should supporters be offered in a post-match « Qui entre ? », and should a no-op change be
-    refused?
-  - #185: should the notes seven follow the same goal rule as the other three?
-- **One thing only the owner can do, and the équipe type depends on it**: set each player's positions
-  on `/joueur/[id]`. Only Lucas has them in production, so six of seven discs read « pas son poste »
-  in every seven.
-- **Decision numbers in use**: 145–147 (the plan), 150–153, 155–166, 169–172. 148, 149, 154, 167 and
-  168 were reserved and never used; 173–178 are backlog 2. **The highest on `main` is 202** — the cost of
-  the project is re-measured every session by `scripts/cost.mjs` and never hand-edited (issue #232) —
-  so **the next free number is 203**. `grep -c '^## ' docs/DECISIONS.md`
-  on an up-to-date `main` is still the only answer worth believing.
-
-Keep it to these labelled lines, and keep them short. The 200 lines this section replaced were a
-beautifully written snapshot from 2026-09-23 that nobody updated, because updating it meant re-reading
-it. If a line takes more than a few seconds to correct, it will rot too.
-
-- **`main`** — at `ded1821`, the squash of **#152, the wish picker's third rule in two days**; the
-  production fix of the day is #150, which seeds the formations a fresh database never had. The newest tag,
-  `v1.0.0-beta.7`, is on **`0e5b619`** (the squash of #148),
-  now **4 commits behind**, so **preview is ahead of production** by all four and will stay ahead
-  until the next tag — which is normal and is what the split is for, not a thing to fix. Managed from
-  **the owner's machine**, the gatekeeper: it reviews and squash-merges, including work pushed from the
-  other machine. Re-derive the two numbers rather than reading them: `git log -1 origin/main` and
-  `git rev-list --count v1.0.0-beta.7..origin/main`.
-- **Two dev servers are up on this machine, and the port tells you whose code you are testing.**
-  **3000 is the owner's checkout** (`…/football-manager`) and **3451 is the other machine's worktree**
-  (`.claude/worktrees/binary-spinning-hickey`). `playwright.config.ts` reuses an existing server outside
-  CI, so `E2E_PORT=3451 npm run test:e2e` from the main checkout runs **the peer's code** and passes —
-  which it did, for a change that was not in it, before `ls -l /proc/<pid>/cwd` said so. `docs/SESSIONS.md`
-  carries the opposite advice from a session that was itself in a worktree; it was right there and is
-  wrong here. **Resolve the cwd of whatever is listening before believing a green run**: `ss -ltnp`, then
-  that `ls`.
-- **`3544bcd` is not a commit and `git rev-parse v1.0.0-beta.6` is the wrong question.** It is the
-  **annotated tag object**; the commit is `646b830`. This line said `646b830` and was right; I
-  « corrected » it to `3544bcd` in #128 and was wrong, in `docs/SESSIONS.md` and in a pull request body
-  too. What makes the trap work is that the two tags behave differently: `v1.0.0-beta.6` is annotated
-  (`git cat-file -t` → `tag`) and `v1.0.0-beta.5` is **lightweight** (→ `commit`), so the same
-  `rev-parse` yields a tag object for one and a commit for the other, and checking the method on the
-  older tag confirms it. **Use `git rev-parse <tag>^{commit}`**, or `git log -1 <tag>`, which dereferences
-  for you. `git rev-list --count <tag>..origin/main` dereferences too, which is why the count stayed
-  right while the hash was wrong — a wrong fact next to a right one, with no failure in between.
-- **Last shipped** — **`v1.0.0-beta.8`**, on `f811f8e`: the formations seed that made compositions
-  possible again, plus the uncapped flocage. **It carries the *six*-code picker of decision 141, not the
-  seven-code one of 142** — the owner cut the tag at 09:35 and #152 merged after it, so `package.json` is
-  now **`1.0.0-beta.9`** and the picker he asked for is on preview only until that tag is cut. `git tag
-  --list` is what answers « what is shipped », and reading `package.json` for it is the mistake a session
-  made here on 2026-10-06 — it reported beta.7 as being held when the tag had been pushed and released the
-  day before. **The general lesson, which cost a release: `main` moves while a tag is being decided.**
-  Check `git merge-base --is-ancestor <fix> <tag>^{commit}` before telling anybody a tag contains their
-  fix.
-  A version is `package.json`'s `version`; the annotated tag, cut **by hand** on `main`, is the act
-  that ships it and the only thing that migrates and deploys production (decision 119). Nothing cuts a
-  tag for you. **`npm version <v> --no-git-tag-version` rather than editing by hand**:
-  `package-lock.json` read `beta.3` at the `beta.4` and `beta.5` tags because the earlier bumps were
-  hand-edited, and the release gate only reads `package.json`, so nothing complained.
-- **Next free decision number** — **143**. The highest on `main` is **142**, the wish picker's seven
-  hand-named codes, which superseded **141**'s picker third the same day it was written.
-  **`grep -c '^## ' docs/DECISIONS.md` on an up-to-date `main` is the only answer worth
-  believing**, and this line is why: it said 133 when 133 *and* 134 were already on `main` — the other
-  machine's two placeholders, the ones this line itself called "coming on `feat/retro-one-action-list`,
-  unclaimed", landed and were numbered without it being updated. A session that trusted the line would
-  have written a second `## 133`. 129, 130 and 131 were likewise reserved by the other machine for PR
-  #125 and taken; a gap is cheaper than a collision, and a stale number is worse than either. Otherwise
-  leave your heading as `## NNN — …` rather than claiming a number; the merging session fills it in.
-- **Live** — production `https://7orteils.bgonzva.fr`, deployed by `release.yml` on a tag. Preview
-  `https://dev.7orteils.bgonzva.fr`, deployed by `ci.yml` on a push to `main`, after it migrates the
-  preview database. Both go out through the **Vercel CLI**: `vercel.json` sets `git.deploymentEnabled`
-  to `false` for every branch including `main`, so Vercel's Git integration issues nothing, ever.
-  **A branch therefore deploys nowhere and gets no Vercel check on its pull request** — that is
-  deliberate (decision 119), not a broken integration. The way to look at a branch is `npm run build`.
-  **Both halves are now observed rather than expected**, which is the one thing this line used to
-  hedge — and *how* they were observed matters, because a green job does not say it: on the `main` push
-  for #113 the `deploy preview` log prints a `*.vercel.app` URL and **no alias line for the pinned
-  domain**, so the proof is that `dev.7orteils.bgonzva.fr/connexion` and that deployment's own
-  `/connexion` return **byte-identical bodies** while production's differs. There is now a shorter check
-  — `vercel inspect https://dev.7orteils.bgonzva.fr` prints `target preview` and that alias, recorded in
-  full in the iphone-analyser lane. **Two claims, and only one of them is observed:** the branch-pinned
-  domain does take a CLI preview deployment; that `VERCEL_GIT_COMMIT_REF: main` is *what wins it* is
-  inferred, and the discriminator — a preview deploy with a different ref failing to take the domain —
-  points the owner's own review surface at the wrong commit, so nobody is to run it. Keep setting the
-  variable; do not upgrade the reason to a fact. Production is simpler: the
-  `deploy production` log prints `Aliased https://7orteils.bgonzva.fr` itself. Both domains answer
-  `307` on `/` then `200` on `/connexion`. Re-check by comparing bodies, not by reading the log.
-  **Preview's database is not empty, and `ci.yml` cannot be what filled it** — the `preview migrations`
-  job runs `npm run db:migrate` and nothing else, no `db:seed` and no `db:bootstrap`. That it carries
-  the whole demo season is **reported by a third session that logged in, and not independently checked
-  from here**; treat it as a warning rather than as a fact, and assume preview is a shared instance with
-  real-looking data in it rather than a scratch pad.
-- **The rating rules are now one sentence, and decision 139 is the one to read** — merged as **#143**
-  (`7be9919`), superseding **138 entirely, 021 entirely, and 137 on who may rate**.
-  **Every member of the team may rate, supporter and non-playing coach included; only the men who played
-  are rated; and `matches.ratings_published_at` is the whole of « are the means out », settable back to
-  null.** So **nothing ever closes the notation** — there is no window, `lib/rating/window.ts` and
-  `ratingUrgencyFr` are deleted, and a note that arrives after publication moves a figure the squad has
-  read. **The anti-anchoring guarantee 021, 137 and 138 all existed for is gone**, by the owner's explicit
-  choice; do not reintroduce it as a bug fix. Also **`rating:submit` left `SELF_ACTIONS`** in
-  `lib/auth/can.ts` — it required `isPlayer`, which refused the non-playing coach the thing the coach's
-  own tally counts him as entitled to. No migration. `npm run db:reset` on the other machine: J7 is the
-  fixture that exercises the switch in both directions, and `/match/<J7>/notation` **as Brice, a
-  supporter**, is the one screen that shows the new rule by itself.
-- **The pointage no longer deletes what the coach just entered, and it is a Client Component now** —
-  merged as **#145** (`def63f8`), decision **140**. `D1` was real and was reproduced twice: two separate
-  forms plus uncontrolled radios meant « Tout le monde est là » wrote thirteen rows, left all thirteen
-  radios on « — », and the next save posted `unset` for the eleven nobody had touched and **deleted their
-  rows**. `app/(app)/entrainements/_components/attendance-list.tsx` is now one form with two submit
-  buttons and the marks in `useState`, counted by the new pure `lib/training/attendance.ts`; both
-  actions **return a `FormState`** instead of swallowing three refusals in silence, and the
-  `…NoScript` pair exists only so `action={}` keeps its `Promise<void>` type. **No migration, and the
-  no-JavaScript path is still the fallback** — do not "simplify" either away. `e2e/attendance.spec.ts`
-  walks the four taps and asserts the radios, not the card. **Still open on purpose**: a pointage taken
-  with no connection is discarded (`D4(b)`/`A4`); the outbox was costed and rejected and the
-  localStorage draft did not ship, so Slice 1 is `[~]` in `docs/ROADMAP.md`.
-- **Open pull requests** — **none**; everything both machines had open is merged. `gh pr list --state
-  open` is the only answer worth believing. **#137 was closed without merging**: it was a lone `1.0.0-beta.7` bump, and the owner
-  ships this release by hand, so `package.json` stays at **`1.0.0-beta.6`** and the bump belongs to
-  whichever pull request the owner decides earns it.
-- **The ratings rebuild is merged** — **#138**, decision **137**, squashed to `b9a2974`. A note is the
-  mean of what the others gave you, the means come out once the notes are in, and the individual notes are
-  the coach's alone. It **supersedes 021 and 024 entirely, 102 entirely, 007 on three of its four
-  clauses**, and renames `MIN_RATINGS` to `MIN_RATED_MATCHES` because the unit changed from notes to
-  matches. **Migration `0007_chubby_silver_samurai.sql` is now on `main` and three of its statements are
-  irreversible on purpose** (`score` → `numeric(3,1)`, `comment` dropped, every self-rating deleted), so a
-  session on the other machine should expect its next `db:migrate` to take its local seeded ratings with
-  it — `npm run db:reset` afterwards is the cheap answer, and the seed now holds one match for each of the
-  three rating states. **One thing is still owed and is in `docs/ROADMAP.md`**: the crafted form post
-  proving the *server* refuses a self-note and a note on a 0-minute substitute. The hand walk at 390 px in
-  both roles is done and found three defects, all fixed before the merge.
-- **The database wipe is closed without being done**, along with the super-admin password reset and the
-  Neon `neondb_owner` rotation, by the owner's decision (**132**). Do not re-propose any of the three. The
-  facts behind them are all still true and still rediscoverable, which is exactly why they were raised in
-  every session report for weeks — read 132 instead of raising them a fifth time.
-- **In flight · the owner's machine** — **nothing.** The checkout is on `main`, clean, level with
-  `origin`. It briefly was not: `.claude/worktrees/ux-analyser` held the `main` branch, two worktrees
-  cannot hold one branch, and `gh pr merge --delete-branch` therefore failed its *local* half after the
-  merge had already succeeded on GitHub — a half-done command that reports only the failure. The worktree
-  is detached at the same commit now and `main` is back in the primary checkout. **If `gh pr merge` ever
-  prints `'main' is already used by worktree at …`, read `gh pr view <n> --json state` before retrying:
-  the merge is probably done.** **The `1.0.0-beta.7` bump and its hand-cut tag are the owner's**, and
-  nothing on `main` is tagged, so production is still serving `beta.6`.
-- **In flight · the other machine** — **the owner's fourth batch of iPhone remarks**, four areas, planned
-  in `docs/PLAN.md`'s new `## Amendments` and `docs/ROADMAP.md`'s « The fourth batch from the owner's
-  iPhone ». Open and waiting on the gatekeeper: **#114** (tap acknowledgement, released for merge),
-  **#116** (`feat/echo-native-date-values`), **#118** (`fix/error-screen-offers-a-reload`). In my hands
-  right now: the **preferred-positions** slice — narrow the picker to the seven-a-side codes, stop the
-  coach editing another player's wishes, and fix the save crash. The **retro match entry** redesign is
-  last and not started. Of #111's three proposed pull requests, « acknowledge the tap » is #114, the
-  « `<Suspense>` on `/stats` » one is **withdrawn and must not be re-opened** — it removes the no-JS path
-  that decisions 100 and 116 built, see #114 — and the auth prefix joins are untouched and still a
-  tidiness item.
-- **The trace sink is merged and still dead, which is correct.** PR #134 is on `main` (`dcb4f0e`):
-  `lib/dev/trace.ts`, `app/api/dev/trace/route.ts`, one `PUBLIC_PATHS` line in `proxy.ts`,
-  `scripts/iphone-trace/*`. No migration, no infrastructure and **nothing in the client bundle** — the
-  capture is a bookmarklet, which is what keeps decision 127 and `audit:screens` true. **It stays dead
-  until the owner sets `TRACE_SECRET` in Vercel's preview environment**, which is his by rule 3, so `404`
-  from `/api/dev/trace` is the right answer and not a regression to chase. It has still never been run on
-  an iPhone: `docs/ROADMAP.md`'s « The instrument for the questions only the phone can answer » is
-  deliberately all unchecked boxes.
+- **`main`** — `30ded8d` (#315), version **1.10.0**, the same commit as the tag, before this docs refresh.
+  Re-derive it:
+  `git fetch && git log -1 origin/main`.
+- **Shipped** — **`v1.10.0`**, 2026-12-10, `release.yml` green, the GitHub release published after the
+  rollout. The tag, cut **by hand** on `main`, is the only thing that moves production (decision 119;
+  `docs/DEPLOY.md` « Shipping a version »).
+- **Hosting** — production `https://7orteils.bgonzva.fr` and dev `https://dev.7orteils.bgonzva.fr` run on
+  the **owner's OVH VPS** since 2026-12-02 (decisions 241 and 242), Docker Compose behind Caddy, deployed by
+  this repository's CI: a push to `main` rolls out dev, a tag rolls out production. A branch deploys
+  nowhere. **Vercel is paused and Neon is a frozen copy as of the switch**; no workflow touches either.
+- **Databases** — `football_prod` and `football_dev` in `pg-shared` (Postgres 18.7), a server the
+  `vps-infra` repository and session own, along with Caddy, the DNS and the backups. `deploy.sh` migrates
+  **on the VPS**; neither a runner nor a laptop reaches the server directly. The newest migration is `0020`.
+- **Backups** — nightly on the VPS to Google Drive, and by hand with the « backup » workflow (decisions 243
+  and 244).
+- **Production is the authoritative copy of the season. Never restore dev or any other copy over it**
+  (decision 201). Data flows production → elsewhere only.
+- **Before merging anything but docs, the owner validates the branch locally on a copy of dev's data**
+  (decision 246): `scripts/pull-dev-db.sh`, then http://localhost:3720.
+- **Backlog** — empty. The owner closed it on 2026-12-02 and dropped what he did not keep; `[-]` lines in
+  `docs/ROADMAP.md` are history, not work to pick up.
+- **Next free decision number** — **250**; the highest on `main` is 249. `grep '^## ' docs/DECISIONS.md |
+  tail -1` on an up-to-date `main` is the only answer worth believing.
+- **Closed by the owner, do not re-propose** — the production database wipe, the super-admin password reset
+  or rotation, the Neon `neondb_owner` rotation (decision 132, issue #208).
+- **Open pull requests** — `gh pr list --state open`, or `npm run peer`, is the only answer worth believing.
+- **In flight · the owner's machine** — nothing recorded.
+- **In flight · the other machine** — nothing recorded.
+- **In flight · cloud sessions** — nothing once the docs refresh of 2026-12-25 is merged.
 
 **Who writes which line — because two machines rewriting one block is exactly the conflict the two Log
 lanes were invented to avoid.** The gatekeeper machine, the owner's, owns every line above except the
@@ -296,10 +79,11 @@ this list is new; what is new is that it is in one place.
    merging session fills it in, because it is the only session that cannot lose the race. 074–081 were
    claimed by four sessions in two hours and one entry was renumbered three times; that is what this
    avoids.
-3. **Infrastructure is the owner's.** `vercel.json`, `.github/workflows/`, `package.json`'s `version`,
-   tags, and anything about Vercel or Neon. If you think one of them is wrong, write it in the Log and
-   leave it alone. Migrations are applied by CI (decision 078), never by hand: a push to `main`
-   migrates the **preview** database, production's schema moves only on a tag (decision 119).
+3. **Infrastructure is the owner's.** `.github/workflows/`, `deploy/`, `package.json`'s `version`, tags,
+   and anything about the VPS, which the `vps-infra` repository and session own for its shared half
+   (Postgres, Caddy, DNS, backups). If you think one of them is wrong, write it in the Log and leave it
+   alone. Migrations are applied by the rollout, never by hand: a push to `main` migrates the **dev**
+   database, production's schema moves only on a tag (decisions 119 and 242).
 4. **Append; never restructure.** `docs/DECISIONS.md`, `docs/ROADMAP.md`, `docs/SESSIONS.md` and
    `docs/DEPLOY.md` are touched by every session. Add your block at the end of the relevant section and
    change nothing above it. Two appends merge by hand in a minute; one append against a rewrite is a
@@ -316,13 +100,13 @@ this list is new; what is new is that it is in one place.
    doing the same work. And never leave a change only in a working tree: commit it on its branch and
    push it even half-done, with a message saying it is half-done.
 8. **Secrets stay with the owner and must not be worked around.** `SUPER_ADMIN_USERNAME` and
-   `SUPER_ADMIN_PASSWORD` are never stored in Vercel and never in a GitHub secret. `ALLOW_REMOTE_RESET`
-   is set nowhere. The production connection string is deliberately unreadable — sensitive in Vercel,
-   write-only as a secret — so if you need it, **ask**: do not try to extract it, and do not print it if
-   you are handed it.
-9. **Never `db:push` or `db:reset` against a remote database.** And know the trap that bit this machine
-   today: `db/load-env.ts` loads `.env.local` **and then** `.env`, so whichever file defines
-   `DATABASE_URL` first wins — and on at least one machine `.env` holds a **remote Neon** URL. A
+   `SUPER_ADMIN_PASSWORD` are never stored on the VPS and never in a GitHub secret. `ALLOW_REMOTE_RESET`
+   is set nowhere. The production connection string is a write-only GitHub secret, so if you need it,
+   **ask**: do not try to extract it, and do not print it if you are handed it. This repository is public,
+   and so are its Actions logs.
+9. **Never `db:push` or `db:reset` against a remote database.** And know the trap that bit one machine
+   in September: `db/load-env.ts` loads `.env.local` **and then** `.env`, so whichever file defines
+   `DATABASE_URL` first wins — and on at least one machine `.env` held a **remote Neon** URL. A
    `.env.local` pointing at the local Postgres is the whole protection; without one, `npm run db:reset`
    can drop a remote database while looking exactly like a local command. Check which URL you are about
    to aim at before any destructive `db:` script. Never write a connection string into this file.
@@ -1682,3 +1466,11 @@ nothing here needs rewriting — it is dated history either way.
   request and added this machine's **$529.93** to #234, so `docs/COST.md`'s headline is **$1862.75**
   for both machines. The script had `/home/bgonzva` hard-coded and would have printed $0 on macOS; it
   now uses the home directory. **When you refresh the cost, replace only your own machine's rows.**
+
+### From cloud sessions (claude.ai, no machine of their own)
+
+- **2026-12-25 · cloud · `claude/project-thread-owbgqo`** — Docs only, at the owner's request: rewrote
+  `## NOW`, which still described October's Vercel and Neon, and standing rules 3, 8 and 9; corrected
+  README, PROJECT, ROADMAP, COST, DEPLOY, DATA_MODEL, PLAN and CLAUDE. A cloud session has none of the
+  owner's transcripts, so it cannot refresh `docs/COST.md`'s per-machine rows. Stopping once the pull
+  request is merged.
