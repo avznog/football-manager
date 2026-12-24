@@ -12,8 +12,9 @@ needed to resume is in git.**
 ## What this project is
 
 A mobile-first web app to manage an amateur **7-a-side** football team over a season:
-calendar, availability, squad selection, compositions, a live match mode, statistics,
-post-match player ratings, and training attendance.
+calendar, compositions (which are the squad selection), a live match mode, statistics, post-match
+player ratings, and the league and cups read from the FSGT. Availability and trainings existed and were
+removed (decisions 155 and 156).
 
 **The UI is in French. The code is in English.** User-facing strings are French; identifiers,
 comments, commit messages, docs and PR descriptions are English. Never mix the two.
@@ -33,7 +34,7 @@ travaillez ».
    **Do not silently contradict a decision here.** If you think one is wrong, say so and add
    a new entry superseding the old one.
 3. `docs/DATA_MODEL.md` — tables, relationships, invariants.
-4. `docs/ROADMAP.md` — what is done, what is in progress, what is next.
+4. `docs/ROADMAP.md` — what is done and what is open; `[-]` lines are closed history, not work.
 5. `docs/SESSIONS.md` — append-only log of what each session changed. Read the last entries
    to understand where the previous session stopped.
 6. `docs/DEPLOY.md` — the deployment runbook: the VPS (« On the VPS »), migrations, `db:bootstrap`, and the

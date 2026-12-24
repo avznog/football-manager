@@ -8148,3 +8148,19 @@ team keeps the default, so every screen it walks is unchanged.
 Then, at the owner's request (decision 249): « Les commentaires » under the notes of a match, for every reader of
 the results, each signed, never with its score (`lib/rating/comments.ts` + test); the notation and settings
 sentences say so before a comment is written.
+
+## 2026-12-25 — The docs brought in line with 1.10.0 and the VPS
+
+At the owner's request, docs only. Rewritten: `COORDINATION.md`'s `## NOW` (it described October, Vercel,
+Neon and v1.0.1) with rules 3, 8 and 9; `docs/PROJECT.md` (availability, trainings, the match sheet, the old
+rating rules); the infrastructure section of `docs/COST.md`, whose unknown figures are marked « Owner to fill
+in ». `docs/DEPLOY.md` leads with the VPS and keeps Vercel and Neon as one history section at the end.
+`docs/ROADMAP.md`: the 80 unchecked lines are closed, 19 ticked with what shipped them and 61 marked `[-]`,
+a new state for « closed without being done », since the owner dropped them on 2026-12-02. Small corrections in
+README, CLAUDE, `DATA_MODEL.md` (migration 0013, `seven_suggestions`) and `PLAN.md` (a status note).
+
+`docs/COST.md`'s headline said $2214.17 above a table that sums to $2789.93; it now says what the table says.
+Not refreshed: the per-machine rows, because this cloud session holds none of the owner's transcripts. Not
+checked: the live site, which this session's network does not reach; « 1.10.0 is in production » rests on the
+green `release` run of 2026-12-10. Comments in the code, `.env.example`, `lib/dev/trace.ts` and
+`scripts/cost.mjs` among them, still name Vercel and Neon.
